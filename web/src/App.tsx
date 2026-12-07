@@ -16,6 +16,7 @@ import { EditPostDialog } from "./components/Post/EditPostDialog";
 import { ExportDialog, type ExportRequest } from "./components/Export/ExportDialog";
 import { ReuseSchedulerModal } from "./components/ReuseScheduler/ReuseSchedulerModal";
 import { AppHeader } from "./components/app/AppHeader";
+import { CommandPalette } from "./components/app/CommandPalette";
 import { Button } from "./components/ui/button";
 import { CloudOff, RefreshCw } from "lucide-react";
 import { EmptyState } from "./components/app/EmptyState";
@@ -33,7 +34,7 @@ const METRICS_SYNC_PLATFORMS: MetricsSyncPlatform[] = ["ig", "th", "fb", "yt"];
 const DEFAULT_MONTH = { year: new Date().getFullYear(), month: new Date().getMonth() };
 const UNDO_WINDOW_MS = 6000;
 
-type Overlay = "create" | "edit" | "reuse" | "export" | null;
+type Overlay = "create" | "edit" | "reuse" | "export" | "palette" | null;
 
 // ── URL State Helpers ──
 function loadUrlState() {
@@ -324,16 +325,21 @@ function AppContent() {
     return () => window.clearTimeout(timer);
   }, [printExport]);
 
-  // ── Keyboard: N = new post, arrows/Home = month on the calendar ──
+  // ── Keyboard: Cmd/Ctrl+K palette, N new post, arrows/T/Home month on the calendar ──
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setOverlay((current) => (current === "palette" ? null : current === null ? "palette" : current));
+        return;
+      }
       if (overlay || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
       if (document.querySelector("[role=dialog], [role=alertdialog], [role=menu]")) return;
       if (event.key === "n" || event.key === "N") { event.preventDefault(); openCreate(); return; }
       if (view === "calendar") {
         if (event.key === "ArrowLeft") { event.preventDefault(); navMonth(-1); }
         else if (event.key === "ArrowRight") { event.preventDefault(); navMonth(1); }
-        else if (event.key === "Home") { event.preventDefault(); goToday(); }
+        else if (event.key === "Home" || event.key === "t" || event.key === "T") { event.preventDefault(); goToday(); }
       }
     }
     window.addEventListener("keydown", handleKeyDown);
@@ -352,6 +358,7 @@ function AppContent() {
         onExport={openExport}
         onRebuildCache={() => void rebuildPostsCache().catch(() => showToast("Cache rebuild failed", "Could not refresh posts from Supabase. Try again.", "error"))}
         rebuildingCache={rebuildingPostsCache}
+        onOpenPalette={() => setOverlay("palette")}
       />
 
       <main id="mainArea">
@@ -448,6 +455,16 @@ function AppContent() {
         onReuse={openReuse}
       />
       <ReuseSchedulerModal open={overlay === "reuse"} sourcePost={reuseSource} onClose={closeOverlay} />
+      <CommandPalette
+        open={overlay === "palette"}
+        onOpenChange={(open) => setOverlay(open ? "palette" : null)}
+        posts={posts}
+        onNavigate={navigate}
+        onCreate={() => openCreate()}
+        onImport={() => openCreate("json")}
+        onExport={openExport}
+        onOpenPost={openEdit}
+      />
       <ExportDialog open={overlay === "export"} platformLabel={platformLabel} onClose={closeOverlay} onExport={runExport} />
 
       {printExport && (
