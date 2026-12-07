@@ -15,12 +15,14 @@ import {
   findDuplicateConflicts,
   normalizeSourceIdentity,
   multipleImagesSource,
+  replyDestinations,
   sanitizeProcessError,
   validateDestination,
   validateRemoteMediaUrl,
   type CreateMediaSource,
   type DestinationDraft,
   type DestinationProcessResult,
+  type ReplyDraft,
 } from "../../lib/createPostWorkflow";
 import {
   getSupportedTypes,
@@ -56,6 +58,9 @@ const todayLocal = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
+
+const pollOptionsText = (destination: DestinationDraft) =>
+  (destination.pollOptions || []).filter((option) => option.trim()).map((option, index) => `${index + 1}. ${option.trim()}`).join("   ");
 
 const previewText = (destination: DestinationDraft) =>
   destination.title || destination.caption || destination.content || destination.description || "No text";
@@ -93,6 +98,13 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
     [destinations, activeMedia, posts],
   );
   const currentStepIndex = STEPS.findIndex((item) => item.key === step);
+  // Planner Threads posts a new Threads post can reply to, newest first.
+  const threadsParents = useMemo(() => posts
+    .filter((post) => post.platform === "th" && post.status !== "draft" && post.status !== "failed")
+    .sort((a, b) => (b.scheduledAt || "").localeCompare(a.scheduledAt || ""))
+    .slice(0, 50), [posts]);
+  const parentLabel = (post: Post) =>
+    `${post.date} ${post.time.slice(0, 5)} · ${post.contentType} · ${(post.content || post.caption || "No text").slice(0, 48)}`;
 
   const selectMode = (mode: ContentMode) => {
     if (processing || uploading) return;
@@ -192,7 +204,7 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
   const validateAllDetails = () => {
     const errors: Record<string, string[]> = {};
     destinations.forEach((destination) => {
-      const result = validateDestination(destination, activeMedia);
+      const result = validateDestination(destination, activeMedia, Date.now(), posts);
       if (result.errors.length) errors[destination.key] = result.errors;
     });
     setDetailErrors(errors);
@@ -241,13 +253,28 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
           continue;
         }
 
-        const message = action === "planner-scheduled"
+        const baseMessage = action === "planner-scheduled"
           ? "Created / scheduled in planner"
           : action === "facebook-immediate"
             ? "Immediate publishing successful"
             : "Native scheduling successful";
+        // Replies are created after the parent so they can point at its planner ID.
+        const replies = replyDestinations(destination);
+        const replyErrors: string[] = [];
+        for (const [index, reply] of replies.entries()) {
+          try {
+            await onCreate(destinationToPost({ ...reply, replyToPostId: outcome.post.id }, null));
+          } catch (error) {
+            replyErrors.push(`Reply ${index + 1}: ${sanitizeProcessError(error)}`);
+          }
+        }
+        const message = replies.length
+          ? `${baseMessage} with ${replies.length - replyErrors.length} of ${replies.length} ${replies.length === 1 ? "reply" : "replies"}`
+          : baseMessage;
         setResults((current) => current.map((result) => result.destinationKey === destination.key
-          ? { ...result, state: "success", message, postId: outcome.post.id }
+          ? replyErrors.length
+            ? { ...result, state: "failed", message, postId: outcome.post.id, error: replyErrors.join(" ") }
+            : { ...result, state: "success", message, postId: outcome.post.id }
           : result));
       } catch (error) {
         setResults((current) => current.map((result) => result.destinationKey === destination.key
@@ -304,10 +331,10 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
                 <button type="button" className={contentMode === "text" ? "active" : ""} onClick={() => selectMode("text")}>Text only</button>
                 <button type="button" className={contentMode === "upload" ? "active" : ""} onClick={() => selectMode("upload")}>Upload media</button>
                 <button type="button" className={contentMode === "url" ? "active" : ""} onClick={() => selectMode("url")}>Public media URL</button>
-                <button type="button" className={contentMode === "multiple-images" ? "active" : ""} onClick={() => selectMode("multiple-images")}>Facebook Multiple Images</button>
+                <button type="button" className={contentMode === "multiple-images" ? "active" : ""} onClick={() => selectMode("multiple-images")}>Multiple images / Carousel</button>
               </div>
 
-              {contentMode === "text" && <div className="create-note">Text-only content can be sent to Threads Text or Facebook Text. Enter the platform-specific text later.</div>}
+              {contentMode === "text" && <div className="create-note">Text-only content can be sent to Threads Text, Threads Poll or Facebook Text. Enter the platform-specific text later.</div>}
               {contentMode === "upload" && (
                 <div className="create-source-box">
                   <input ref={fileInputRef} type="file" accept={getSupportedTypes().join(",")} onChange={handleFile} hidden />
@@ -373,6 +400,11 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
                 {destinations.map((destination) => {
                   const capability = PLATFORM_CAPABILITIES[destination.platform];
                   const errors = detailErrors[destination.key] || [];
+                  const pollOptions = destination.pollOptions?.length ? destination.pollOptions : ["", ""];
+                  const replies = destination.replies || [];
+                  const setReply = (index: number, changes: Partial<ReplyDraft>) => updateDestination(destination.key, {
+                    replies: replies.map((reply, i) => i === index ? { ...reply, ...changes } : reply),
+                  });
                   return (
                     <section className="destination-card" key={destination.key}>
                       <div className="destination-card-title"><PlatformIcon platform={destination.platform} iconOnly /><strong>{capability.name} · {destination.contentType}</strong></div>
@@ -383,7 +415,36 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
                         <><label>Caption</label><textarea value={destination.caption} onChange={(event) => updateDestination(destination.key, { caption: event.target.value })} /></>
                       )}
                       {(destination.platform === "th" || destination.platform === "fb") && (
-                        <><label>Content{destination.contentType === "Text" ? " *" : ""}</label><textarea value={destination.content} onChange={(event) => updateDestination(destination.key, { content: event.target.value })} /></>
+                        <><label>{destination.contentType === "Poll" ? "Question *" : `Content${destination.contentType === "Text" ? " *" : ""}`}</label><textarea value={destination.content} onChange={(event) => updateDestination(destination.key, { content: event.target.value })} /></>
+                      )}
+                      {destination.platform === "th" && destination.contentType === "Poll" && (
+                        <div className="poll-options">
+                          <label>Poll options * <small>2-4 options, up to 25 characters each</small></label>
+                          {pollOptions.map((option, index) => (
+                            <div className="create-url-row" key={index}>
+                              <input type="text" maxLength={25} value={option} placeholder={`Option ${index + 1}`} aria-label={`Poll option ${index + 1}`}
+                                onChange={(event) => updateDestination(destination.key, { pollOptions: pollOptions.map((value, i) => i === index ? event.target.value : value) })} />
+                              {pollOptions.length > 2 && <button type="button" className="btn-secondary" aria-label={`Remove option ${index + 1}`}
+                                onClick={() => updateDestination(destination.key, { pollOptions: pollOptions.filter((_, i) => i !== index) })}>Remove</button>}
+                            </div>
+                          ))}
+                          {pollOptions.length < 4 && <button type="button" className="btn-secondary" onClick={() => updateDestination(destination.key, { pollOptions: [...pollOptions, ""] })}>Add option</button>}
+                        </div>
+                      )}
+                      {destination.platform === "th" && (
+                        <div className="reply-target">
+                          <label htmlFor={`reply-${destination.key}`}>Reply to <small>optional</small></label>
+                          <select id={`reply-${destination.key}`} value={destination.replyToPostId || ""}
+                            onChange={(event) => updateDestination(destination.key, { replyToPostId: event.target.value, replyToId: "" })}>
+                            <option value="">Not a reply</option>
+                            {threadsParents.map((post) => <option key={post.id} value={post.id}>{parentLabel(post)}</option>)}
+                          </select>
+                          {!destination.replyToPostId && (
+                            <input type="text" inputMode="numeric" aria-label="Threads post ID to reply to" placeholder="or paste a Threads post ID"
+                              value={destination.replyToId || ""} onChange={(event) => updateDestination(destination.key, { replyToId: event.target.value })} />
+                          )}
+                          {(destination.replyToPostId || destination.replyToId) && <small>Publishes as a reply. A planner parent must be published first.</small>}
+                        </div>
                       )}
                       {destination.platform === "yt" && (
                         <><label>Description</label><textarea value={destination.description} onChange={(event) => updateDestination(destination.key, { description: event.target.value })} /></>
@@ -392,6 +453,27 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
                         <div><label>Date *</label><input type="date" value={destination.date} onChange={(event) => updateDestination(destination.key, { date: event.target.value })} /></div>
                         <div><label>Time *</label><input type="time" value={destination.time} onChange={(event) => updateDestination(destination.key, { time: event.target.value })} /></div>
                       </div>
+                      {destination.platform === "th" && (
+                        <div className="thread-replies">
+                          <label>Replies to this post <small>scheduled together, published after it</small></label>
+                          {replies.map((reply, index) => (
+                            <div className="thread-reply" key={index}>
+                              <div className="thread-reply-head"><strong>Reply {index + 1}</strong>
+                                <button type="button" className="btn-secondary btn-mini" onClick={() => updateDestination(destination.key, { replies: replies.filter((_, i) => i !== index) })}>Remove</button>
+                              </div>
+                              <textarea aria-label={`Reply ${index + 1} text`} value={reply.content} placeholder="Reply text"
+                                onChange={(event) => setReply(index, { content: event.target.value })} />
+                              <div className="destination-schedule">
+                                <div><label>Date *</label><input type="date" aria-label={`Reply ${index + 1} date`} value={reply.date} onChange={(event) => setReply(index, { date: event.target.value })} /></div>
+                                <div><label>Time *</label><input type="time" aria-label={`Reply ${index + 1} time`} value={reply.time} onChange={(event) => setReply(index, { time: event.target.value })} /></div>
+                              </div>
+                            </div>
+                          ))}
+                          <button type="button" className="btn-secondary" onClick={() => updateDestination(destination.key, {
+                            replies: [...replies, { content: "", date: replies.at(-1)?.date || destination.date, time: "" }],
+                          })}>Add reply</button>
+                        </div>
+                      )}
                       {destination.contentType === "Story Video" && capability.limits.storyVideoMaxBytes && (
                         <small>Story Video limit: {(capability.limits.storyVideoMaxBytes / 1024 / 1024).toFixed(0)} MB</small>
                       )}
@@ -411,7 +493,8 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
               )}
               <div className="review-destinations">
                 {destinations.map((destination) => {
-                  const validation = validateDestination(destination, activeMedia);
+                  const validation = validateDestination(destination, activeMedia, Date.now(), posts);
+                  const parent = threadsParents.find((post) => post.id === destination.replyToPostId);
                   const action = validation.scheduledAt ? destinationAction(destination, validation.scheduledAt) : "planner-scheduled";
                   return (
                     <section className="review-card" key={destination.key}>
@@ -420,7 +503,10 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
                         ? activeMedia.items.map((image, index) => <img key={`${index}-${image.url}`} src={image.url} alt={`Image ${index + 1}`} />)
                         : activeMedia.type === "image" ? <img src={activeMedia.url} alt="" /> : <video src={activeMedia.url} preload="metadata" />}</div>}
                       <p>{previewText(destination)}</p>
-                      <dl><div><dt>Date</dt><dd>{destination.date}</dd></div><div><dt>Time</dt><dd>{destination.time}</dd></div><div><dt>Action</dt><dd>{destinationActionLabel(action)}</dd></div></dl>
+                      {destination.contentType === "Poll" && <p>{pollOptionsText(destination)}</p>}
+                      <dl><div><dt>Date</dt><dd>{destination.date}</dd></div><div><dt>Time</dt><dd>{destination.time}</dd></div><div><dt>Action</dt><dd>{destinationActionLabel(action)}</dd></div>
+                        {(parent || destination.replyToId) && <div><dt>Reply to</dt><dd>{parent ? parentLabel(parent) : `Threads post ${destination.replyToId}`}</dd></div>}
+                        {(destination.replies || []).map((reply, index) => <div key={index}><dt>Reply {index + 1}</dt><dd>{reply.date} {reply.time} · {reply.content}</dd></div>)}</dl>
                     </section>
                   );
                 })}

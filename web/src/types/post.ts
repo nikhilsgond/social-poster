@@ -53,6 +53,9 @@ export type Post = {
   metricsUpdatedAt?: string | null;
   sourceId?: string | null;
   permalink?: string | null;
+  pollOptions?: string[] | null;     // Threads Poll, 2-4 options
+  replyToPostId?: string | null;     // Threads reply to a planner post
+  replyToId?: string | null;         // Threads reply to a Threads media ID
   createdAt?: string;
   updatedAt?: string;
 };

@@ -27,8 +27,19 @@ export interface DestinationOption {
   mediaType: RequiredMediaType;
 }
 
+export interface ReplyDraft {
+  content: string;
+  date: string;
+  time: string;
+}
+
 export interface DestinationDraft extends DestinationOption {
   mediaUrls?: string[];
+  pollOptions?: string[];
+  replyToPostId?: string;
+  replyToId?: string;
+  /** Threads replies created with this post and published after it. */
+  replies?: ReplyDraft[];
   title: string;
   caption: string;
   content: string;
@@ -113,10 +124,32 @@ export function createDestinationDraft(option: DestinationOption, initialDate: s
   };
 }
 
+// Replies become their own Threads Text posts; replyToPostId is set once the parent exists.
+export function replyDestinations(destination: DestinationDraft): DestinationDraft[] {
+  return (destination.replies || []).map((reply, index) => ({
+    key: `${destination.key}:reply-${index + 1}`,
+    platform: "th",
+    contentType: "Text",
+    mediaType: "none",
+    title: "",
+    caption: "",
+    description: "",
+    content: reply.content,
+    date: reply.date,
+    time: reply.time,
+  }));
+}
+
+const pollOptionsFor = (destination: DestinationDraft) =>
+  destination.platform === "th" && destination.contentType === "Poll"
+    ? (destination.pollOptions || []).map((option) => option.trim()).filter(Boolean)
+    : undefined;
+
 export function validateDestination(
   destination: DestinationDraft,
   media: CreateMediaSource | null,
   now = Date.now(),
+  posts: Post[] = [],
 ): DestinationValidation {
   const scheduledAt = buildScheduledAt(destination.date, destination.time);
   const capability = PLATFORM_CAPABILITIES[destination.platform];
@@ -126,10 +159,27 @@ export function validateDestination(
     ...destination,
     mediaUrl: multipleImages ? null : media?.url || null,
     mediaUrls: multipleImages ? media?.items?.map((item) => item.url) || destination.mediaUrls : destination.mediaUrls,
+    pollOptions: pollOptionsFor(destination),
+    replyToPostId: destination.replyToPostId || null,
+    replyToId: destination.replyToId?.trim() || null,
   });
   const errors = [...validation.errors];
   if (multipleImages && (!media?.items || media.items.length < 2 || media.items.some((item) => item.type !== "image"))) {
-    errors.push("Multiple Images requires at least 2 validated images.");
+    errors.push(`${type?.name} requires at least 2 validated images.`);
+  }
+  const parent = destination.replyToPostId ? posts.find((post) => post.id === destination.replyToPostId) : undefined;
+  if (parent?.scheduledAt && scheduledAt && new Date(scheduledAt) <= new Date(parent.scheduledAt)) {
+    errors.push("A reply must be scheduled after the post it replies to.");
+  }
+  if (destination.replies?.length) {
+    if (destination.platform !== "th") errors.push("Replies can be added only to Threads posts.");
+    replyDestinations(destination).forEach((reply, index) => {
+      const result = validateDestination(reply, null, now);
+      result.errors.forEach((error) => errors.push(`Reply ${index + 1}: ${error}`));
+      if (scheduledAt && result.scheduledAt && new Date(result.scheduledAt) <= new Date(scheduledAt)) {
+        errors.push(`Reply ${index + 1}: must be scheduled after the post.`);
+      }
+    });
   }
   if (destination.platform === "fb" && !multipleImages && media && type && media.type !== type.mediaType) {
     errors.push(`${type.name} requires ${type.mediaType} media.`);
@@ -297,6 +347,9 @@ export function destinationToPost(
     mediaUrl: media?.items ? null : media?.url || null,
     ...(media?.items ? { mediaUrls: media.items.map((item) => item.url) } : {}),
     cloudinaryPublicId: media?.items ? null : media?.publicId || null,
+    ...(pollOptionsFor(destination) ? { pollOptions: pollOptionsFor(destination) } : {}),
+    ...(destination.replyToPostId ? { replyToPostId: destination.replyToPostId } : {}),
+    ...(destination.replyToId?.trim() ? { replyToId: destination.replyToId.trim() } : {}),
     status: "scheduled",
   };
 }

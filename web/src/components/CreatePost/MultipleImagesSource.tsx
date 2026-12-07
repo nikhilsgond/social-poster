@@ -30,7 +30,7 @@ export const MultipleImagesSource: React.FC<{
     if (!files.length || busy) return;
     const invalid = files.find((file) => !isImageFile(file) || !validateMediaFile(file).valid);
     if (invalid) {
-      setError(`${invalid.name}: ${!isImageFile(invalid) ? "Multiple Images accepts images only." : validateMediaFile(invalid).error}`);
+      setError(`${invalid.name}: ${!isImageFile(invalid) ? "Multiple images accepts images only." : validateMediaFile(invalid).error}`);
       return;
     }
     setError("");
@@ -64,7 +64,7 @@ export const MultipleImagesSource: React.FC<{
   };
 
   return <div className="create-source-box">
-    <label>Facebook Multiple Images · select at least two images in posting order</label>
+    <label>Multiple images · select at least two in posting order (Instagram up to 10, Threads up to 20)</label>
     <input type="file" accept="image/*" multiple onChange={upload} disabled={busy} />
     {busy && <small>Uploading images to Cloudinary…</small>}
     {error && <div className="create-errors">{error}</div>}

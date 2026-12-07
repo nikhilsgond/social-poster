@@ -813,3 +813,14 @@ ul.create-errors { padding-left: 28px; }
 .analysis-top strong { text-align: right; }
 @media (max-width: 1000px) { .analysis-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 650px) { .analysis-charts { grid-template-columns: 1fr; } .analysis-chart svg { min-width: 480px; } .analysis-filters label { flex: 1; min-width: 120px; } .analysis-kpis .kpi-value { font-size: 1.4rem; } }
+
+.poll-options, .reply-target { display: grid; gap: 6px; margin-top: 10px; }
+.poll-options label, .reply-target label { margin-top: 0; }
+.poll-options > .btn-secondary { justify-self: start; }
+.poll-options small, .reply-target small { color: var(--muted); font-weight: 400; }
+.thread-replies { display: grid; gap: 8px; margin-top: 12px; }
+.thread-replies > label { margin-top: 0; }
+.thread-replies > .btn-secondary { justify-self: start; }
+.thread-replies small { color: var(--muted); font-weight: 400; }
+.thread-reply { border: 1px solid var(--border); border-radius: 8px; padding: 10px; background: var(--panel); }
+.thread-reply-head { display: flex; align-items: center; justify-content: space-between; font-size: .74rem; margin-bottom: 6px; }

@@ -101,6 +101,9 @@ function dbRowToPost(row: any): Post {
     metricsUpdatedAt: row.metrics_updated_at,
     sourceId: row.source_id,
     permalink: row.permalink,
+    pollOptions: row.poll_options ?? null,
+    replyToPostId: row.reply_to_post_id ?? null,
+    replyToId: row.reply_to_id ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }), metricsUpdatedAt: row.metrics_updated_at,
@@ -132,6 +135,10 @@ function postToDbRow(post: Post | Omit<Post, "id" | "createdAt" | "updatedAt">):
     scheduled_at: scheduledAt || null,
     media_url: post.mediaUrl ?? null,
     ...(post.mediaUrls !== undefined ? { media_urls: post.mediaUrls } : {}),
+    // Sent only when set, so plain posts still save before the Threads migration.
+    ...(post.pollOptions ? { poll_options: post.pollOptions } : {}),
+    ...(post.replyToPostId ? { reply_to_post_id: post.replyToPostId } : {}),
+    ...(post.replyToId ? { reply_to_id: post.replyToId } : {}),
     cloudinary_public_id: post.cloudinaryPublicId ?? null,
     social_url: post.socialUrl ?? null,
     media_cleaned_at: post.mediaCleanedAt ? new Date(post.mediaCleanedAt).toISOString() : null,
@@ -167,6 +174,7 @@ function postChangesToDbRow(changes: Partial<Post>): Record<string, unknown> {
     ["publishedAt", "published_at"], ["views", "views"], ["likes", "likes"],
     ["comments", "comments"], ["shares", "shares"], ["metricsUpdatedAt", "metrics_updated_at"],
     ["sourceId", "source_id"], ["permalink", "permalink"],
+    ["pollOptions", "poll_options"], ["replyToPostId", "reply_to_post_id"], ["replyToId", "reply_to_id"],
   ];
   for (const [key, column] of mappings) {
     if (Object.prototype.hasOwnProperty.call(changes, key)) {
