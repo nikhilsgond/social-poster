@@ -1,0 +1,36 @@
+/* Base element styles and the few shared classes components/ui rely on. */
+
+@layer base {
+  *, ::before, ::after { border-color: var(--border); }
+  html, body { height: 100%; background: var(--background); color: var(--foreground); }
+  /* Legacy unclassed controls default to the panel surface; utilities override this. */
+  button, input, select, textarea { background: var(--panel); color: var(--text); }
+  button:hover { background: var(--accent-surface); }
+
+  * { scrollbar-width: thin; scrollbar-color: #3a3a3a transparent; }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 999px; }
+  *::-webkit-scrollbar-thumb:hover { background: #505050; }
+
+  body { font-family: var(--font-sans); font-size: var(--text-base); -webkit-font-smoothing: antialiased; }
+  ::selection { background: #666; color: #fff; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  [data-slot] :focus-visible, [data-slot]:focus-visible { outline: none; }
+}
+
+@layer components {
+  /* Icon-only button (close, row actions). 32px visual, 40px hit area via ::after. */
+  .icon-btn {
+    position: relative;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2rem; height: 2rem; border-radius: var(--radius-sm);
+    color: var(--muted-foreground); background: transparent;
+    transition: background-color var(--duration-micro) var(--ease-out), color var(--duration-micro) var(--ease-out), transform var(--duration-micro) var(--ease-out);
+  }
+  .icon-btn::after { content: ""; position: absolute; inset: -4px; }
+  .icon-btn:hover { background: var(--accent-surface); color: var(--foreground); }
+  .icon-btn:active { transform: scale(.92); }
+  .icon-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }
+  @media (pointer: coarse) { .icon-btn::after { inset: -6px; } }
+}
