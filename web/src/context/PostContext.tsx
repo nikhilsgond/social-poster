@@ -203,7 +203,7 @@ export function PostProvider({ children }: { children: React.ReactNode }) {
   const warnCacheUnavailable = useCallback(() => {
     if (cacheWarningShown.current) return;
     cacheWarningShown.current = true;
-    showToast("Posts cache unavailable", "Posts still load from Supabase. Use Rebuild Posts Cache to retry local storage.", "warning");
+    showToast("Posts cache unavailable", "Posts still load from Supabase. Use More → Rebuild posts cache to retry.", "warning");
   }, [showToast]);
 
   const persistChanges = useCallback(async (posts: Post[], deletedId?: string) => {
@@ -275,7 +275,7 @@ export function PostProvider({ children }: { children: React.ReactNode }) {
         refreshed = await updatePost(post.id, { status: "failed", errorMessage: err.message }).catch(() => refreshed);
       }
       const message = err?.message || "The backend did not accept the post.";
-      if (notify) showToast("Native scheduling needs attention", message, "error");
+      if (notify) showToast("Saved, but the platform didn't accept it", message, "error");
       return { post: refreshed || post, nativeAttempted: true, nativeSucceeded: false, error: message };
     }
   }, [showToast]);
@@ -292,10 +292,10 @@ export function PostProvider({ children }: { children: React.ReactNode }) {
   const addPost = useCallback(async (postData: NewPost) => {
     try {
       const result = await addPostDetailed(postData);
-      if (result.nativeSucceeded) showToast("Post added", "New post has been added.", "success");
-      else showToast("Native scheduling needs attention", result.error || "The backend did not accept the post.", "error");
+      if (result.nativeSucceeded) showToast("Post scheduled", "", "success");
+      else showToast("Saved, but the platform didn't accept it", result.error || "The backend did not accept the post.", "error");
     } catch (err: any) {
-      showToast("Error", formatSupabaseError(err), "error");
+      showToast("Couldn't save post", formatSupabaseError(err), "error");
     }
   }, [addPostDetailed, showToast]);
 
@@ -306,10 +306,10 @@ export function PostProvider({ children }: { children: React.ReactNode }) {
       if (updated) {
         await persistChanges([updated]);
         dispatch({ type: "UPDATE_POST", payload: updated });
-        showToast("Post updated", "Post has been updated.", "success");
+        showToast("Changes saved", "", "success");
       }
     } catch (err: any) {
-      showToast("Error", formatSupabaseError(err), "error");
+      showToast("Couldn't save changes", formatSupabaseError(err), "error");
     }
   }, [showToast, persistChanges]);
 
@@ -319,7 +319,7 @@ export function PostProvider({ children }: { children: React.ReactNode }) {
       await supabaseDeletePost(id);
       await persistChanges([], id);
       dispatch({ type: "DELETE_POST", payload: id });
-      if (options.notify !== false) showToast("Post deleted", "Post removed.", "info");
+      if (options.notify !== false) showToast("Post deleted", "", "info");
       return true;
     } catch (err: any) {
       showToast("Couldn't delete post", formatSupabaseError(err), "error");
@@ -338,11 +338,10 @@ export function PostProvider({ children }: { children: React.ReactNode }) {
       if (finalized.length) {
         await persistChanges(finalized);
         dispatch({ type: "BULK_ADD_POSTS", payload: finalized });
-        showToast("Import complete", `${finalized.length} posts imported.`, "success");
       }
       return finalized;
     } catch (err: any) {
-      showToast("Error", formatSupabaseError(err), "error");
+      showToast("Couldn't schedule posts", formatSupabaseError(err), "error");
       return [];
     }
   }, [finalizeNativePost, showToast, persistChanges]);

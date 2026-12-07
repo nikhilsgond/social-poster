@@ -171,10 +171,10 @@ const ReuseForm: React.FC<{ sourcePost: Post | null; onClose: () => void; onDirt
     const created = await bulkAddPosts(drafts.map(editablePayload));
     setSaving(false);
     if (created.length === drafts.length) {
-      showToast("Schedule created", `${created.length} independent post${created.length === 1 ? "" : "s"} added.`, "success");
+      showToast(`${created.length} ${created.length === 1 ? "post" : "posts"} scheduled`, "", "success");
       onClose();
     } else {
-      showToast("Schedule not saved", "The posts could not all be created. Review the error and try again.", "error");
+      showToast("Not scheduled", "Some posts couldn't be created. Check the errors and try again.", "error");
     }
   }, [bulkAddPosts, drafts, onClose, showToast, validateDrafts]);
 
@@ -183,7 +183,7 @@ const ReuseForm: React.FC<{ sourcePost: Post | null; onClose: () => void; onDirt
     const errors = [...result.errors];
     if (result.items.length > MAX_ITEMS) errors.push(`JSON contains ${result.items.length} posts; the maximum is ${MAX_ITEMS}.`);
     result.items.forEach((post, index) => {
-      if (!SUPPORTED_PLATFORMS.includes(post.platform)) errors.push(`Row ${index + 1}: Phase 5 supports Instagram, Threads, Facebook and YouTube only.`);
+      if (!SUPPORTED_PLATFORMS.includes(post.platform)) errors.push(`Row ${index + 1}: only Instagram, Threads, Facebook and YouTube can be scheduled here.`);
     });
     setJsonErrors(errors);
     setJsonWarnings(result.warnings);

@@ -208,7 +208,7 @@ export const Calendar: React.FC<CalendarProps> = ({
                   >
                     <PlatformIcon platform={platform} />
                     <span className="min-w-0 flex-1 truncate max-md:hidden">{name}</span>
-                    <span className="platform-count">{platformPosts.length}</span>
+                    {platformPosts.length > 1 && <span className="platform-count">{platformPosts.length}</span>}
                   </button>
                 </PopoverTrigger>
                 <PopoverContent
@@ -222,7 +222,7 @@ export const Calendar: React.FC<CalendarProps> = ({
                   <div className="flex items-center gap-2 border-b border-border px-2 pb-2 pt-1 text-sm font-bold">
                     <PlatformIcon platform={platform} />
                     <span className="min-w-0 flex-1 truncate">{name} · {formatDate(date, { short: true })}</span>
-                    <span className="tabular-nums text-muted-foreground">{platformPosts.length}</span>
+                    {platformPosts.length > 1 && <span className="tabular-nums text-muted-foreground">{platformPosts.length}</span>}
                   </div>
                   <div className="flex max-h-80 flex-col overflow-y-auto overscroll-contain pt-1">
                     {platformPosts.map((post) => <PostRow key={post.id} post={post} onOpen={() => openPost(post)} onDragStart={onMovePost ? dragStart(post) : undefined} />)}
