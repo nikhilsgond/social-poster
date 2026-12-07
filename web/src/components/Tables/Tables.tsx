@@ -18,7 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -180,16 +180,14 @@ export const Tables: React.FC<TablesProps> = ({
         actions={<Button variant="secondary" onClick={onExport}><Download aria-hidden="true" />Export</Button>}
       />
 
-      <Tabs value={currentTab} onValueChange={(value) => onTabChange(value as Platform | "all")}>
-        <TabsList aria-label="Platform" className="mb-3 w-full sm:w-fit">
-          <TabsTrigger value="all">All</TabsTrigger>
-          {platformsShown.map((platform) => (
-            <TabsTrigger key={platform} value={platform} aria-label={platformDataMap[platform].name}>
-              <PlatformIcon platform={platform} /><span className="max-sm:hidden">{platformDataMap[platform].name}</span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      <ToggleGroup type="single" aria-label="Platform" value={currentTab} onValueChange={(value) => value && onTabChange(value as Platform | "all")} className="mb-3 flex w-full flex-nowrap sm:w-fit">
+        <ToggleGroupItem value="all" className="h-8 flex-1 text-sm sm:flex-none">All</ToggleGroupItem>
+        {platformsShown.map((platform) => (
+          <ToggleGroupItem key={platform} value={platform} aria-label={platformDataMap[platform].name} className="h-8 flex-1 text-sm sm:flex-none">
+            <PlatformIcon platform={platform} /><span className="max-sm:hidden">{platformDataMap[platform].name}</span>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-[1_1_16rem]">

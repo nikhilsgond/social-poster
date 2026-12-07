@@ -157,12 +157,8 @@ export const Calendar: React.FC<CalendarProps> = ({
     cells.push(
       <div
         key={date}
-        role="button"
-        tabIndex={0}
-        aria-label={`${formatDate(date, { weekday: true })}, ${dayPosts.length ? `${dayPosts.length} ${dayPosts.length === 1 ? "post" : "posts"}` : "no posts, add one"}`}
         className={cn("cal-cell group", date === today && "cal-cell-today", dragOver === date && "drag-over")}
         onClick={openDay}
-        onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openDay(); } }}
         onDragOver={(event) => { if (onMovePost) { event.preventDefault(); setDragOver(date); } }}
         onDragLeave={() => setDragOver((current) => (current === date ? null : current))}
         onDrop={(event) => {
@@ -174,7 +170,16 @@ export const Calendar: React.FC<CalendarProps> = ({
         }}
       >
         <div className="flex items-center justify-between">
-          <span className={cn("cal-cell-num", date === today && "cal-cell-num-today")}>{day}</span>
+          {/* The whole cell is a mouse/touch target; this button is the keyboard and screen-reader target. */}
+          <button
+            type="button"
+            className={cn("cal-cell-num", date === today && "cal-cell-num-today")}
+            aria-label={`${formatDate(date, { weekday: true })}: ${dayPosts.length ? `${dayPosts.length} ${dayPosts.length === 1 ? "post" : "posts"}, open day` : "no posts, create one"}`}
+            aria-current={date === today ? "date" : undefined}
+            onClick={(event) => { event.stopPropagation(); openDay(); }}
+          >
+            {day}
+          </button>
           <button
             type="button"
             aria-label={`Add post on ${formatDate(date)}`}
