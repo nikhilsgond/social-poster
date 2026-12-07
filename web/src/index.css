@@ -10,8 +10,6 @@
 main#mainArea { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: 24px var(--page-gutter) 40px; display: flex; }
 .view-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; max-width: var(--page-max); width: 100%; margin: 0 auto; }
 
-/* ========== Hint Bar ========== */
-.hint-bar { background: var(--panel-alt); border: 1px dashed var(--border); border-radius: 7px; padding: 8px 12px; font-size: 0.78rem; color: var(--muted); margin-bottom: 10px; max-width: 1180px; width: 100%; margin-left: auto; margin-right: auto; }
 /* ========== Calendar ========== */
 .cal-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .cal-weekday { text-align: center; font-size: var(--text-xs); color: var(--muted); padding: 0 0 8px; font-weight: 600; }
@@ -56,16 +54,6 @@ main#mainArea { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; sc
 
 .export-print-sheet { display: none; }
 
-/* Hint bar */
-.hint-bar {
-  display: inline-block;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--panel-alt);
-  font-size: .74rem;
-  color: var(--muted);
-  margin-bottom: 12px;
-}
 
 
 @media (max-width: 767px) { main#mainArea { padding-top: 16px; } }

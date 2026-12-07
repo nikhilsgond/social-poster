@@ -19,6 +19,7 @@ import { cachePostChanges, loadPostsWithCache, mergePosts, refreshScopedPosts } 
 import type { Post } from "../types/post";
 import { useToast } from "../components/common/Toast";
 import { NativeSubmissionError, submitNativePost } from "../lib/backend";
+import { formatDate } from "../lib/dates";
 
 export type NewPost = Omit<Post, "id" | "createdAt" | "updatedAt">;
 
@@ -72,7 +73,7 @@ interface PostContextType {
   updatePost: (id: string, changes: Partial<Post>) => Promise<void>;
   deletePost: (id: string, options?: { notify?: boolean }) => Promise<boolean>;
   bulkAddPosts: (posts: NewPost[]) => Promise<Post[]>;
-  movePost: (id: string, newDate: string) => Promise<void>;
+  movePost: (id: string, newDate: string, options?: { notify?: boolean }) => Promise<void>;
   refreshPosts: (scope?: PostsRefreshScope) => Promise<void>;
   rebuildPostsCache: () => Promise<void>;
   rebuildingPostsCache: boolean;
@@ -196,6 +197,8 @@ export function PostProvider({ children }: { children: React.ReactNode }) {
     history: [[]],
     historyIndex: 0,
   });
+  const postsRef = useRef(state.posts);
+  postsRef.current = state.posts;
 
   const warnCacheUnavailable = useCallback(() => {
     if (cacheWarningShown.current) return;
@@ -344,19 +347,31 @@ export function PostProvider({ children }: { children: React.ReactNode }) {
     }
   }, [finalizeNativePost, showToast, persistChanges]);
 
-  const movePostFn = useCallback(async (id: string, newDate: string) => {
+  // Optimistic: the post moves at once and rolls back if Supabase refuses.
+  const movePostFn = useCallback(async (id: string, newDate: string, options: { notify?: boolean } = {}) => {
+    const previous = postsRef.current.find((post) => post.id === id);
+    if (!previous || previous.date === newDate) return;
+    dispatch({ type: "PUSH_SNAPSHOT" });
+    dispatch({ type: "UPDATE_POST", payload: { ...previous, date: newDate } });
     try {
-      dispatch({ type: "PUSH_SNAPSHOT" });
       const updated = await supabaseMovePost(id, newDate);
       if (updated) {
         await persistChanges([updated]);
         dispatch({ type: "UPDATE_POST", payload: updated });
-        showToast("Post moved", `Post moved to ${newDate}.`, "success");
+      }
+      if (options.notify !== false) {
+        showToast("Post rescheduled", `Moved to ${formatDate(newDate)}.`, "success", 5000, {
+          label: "Undo",
+          onClick: () => { void movePostRef.current(id, previous.date, { notify: false }); },
+        });
       }
     } catch (err: any) {
-      showToast("Error", formatSupabaseError(err), "error");
+      dispatch({ type: "UPDATE_POST", payload: previous });
+      showToast("Couldn't reschedule", formatSupabaseError(err), "error");
     }
   }, [showToast, persistChanges]);
+  const movePostRef = useRef(movePostFn);
+  movePostRef.current = movePostFn;
 
   const setEditPost = useCallback((id: string | null) => {
     dispatch({ type: "SET_EDIT_POST", payload: id });

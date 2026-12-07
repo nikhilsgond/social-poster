@@ -17,6 +17,9 @@ import { ExportDialog, type ExportRequest } from "./components/Export/ExportDial
 import { ReuseSchedulerModal } from "./components/ReuseScheduler/ReuseSchedulerModal";
 import { AppHeader } from "./components/app/AppHeader";
 import { Button } from "./components/ui/button";
+import { CloudOff, RefreshCw } from "lucide-react";
+import { EmptyState } from "./components/app/EmptyState";
+import { AnalyticsSkeleton, CalendarSkeleton, TableSkeleton } from "./components/app/LoadingSkeletons";
 import { TooltipProvider } from "./components/ui/tooltip";
 import type { Platform, Post } from "./types/post";
 import { syncMetrics } from "./lib/backend";
@@ -98,6 +101,11 @@ function AppContent() {
   const [editPostId, setEditPostId] = useState<string | null>(null);
   const [reuseSource, setReuseSource] = useState<Post | null>(null);
   const closeOverlay = useCallback(() => setOverlay(null), []);
+  const [retrying, setRetrying] = useState(false);
+  const retryLoad = useCallback(async () => {
+    setRetrying(true);
+    try { await refreshPosts(); } catch { /* the error banner stays */ } finally { setRetrying(false); }
+  }, [refreshPosts]);
 
   // Route change closes every overlay (dialogs here; popovers and menus unmount with their view).
   useEffect(() => { setOverlay(null); }, [view]);
@@ -349,18 +357,25 @@ function AppContent() {
       <main id="mainArea">
         <div className="view-panel">
           {error && !loading && (
-            <div className="hint-bar" role="alert">
-              <strong>Connection error:</strong> {error}{" "}
-              <Button size="sm" variant="secondary" onClick={() => window.location.reload()}>Retry</Button>
-            </div>
+            allPosts.length === 0 && view !== "media-upload" ? (
+              <EmptyState icon={CloudOff} title="Couldn't load posts" description={error} action={<Button onClick={retryLoad} loading={retrying}><RefreshCw aria-hidden="true" />Try again</Button>} />
+            ) : (
+              <div role="alert" className="enter-fade mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-[var(--status-publishing-border)] bg-panel-alt px-3 py-2 text-sm">
+                <CloudOff className="size-4 shrink-0 text-warning" aria-hidden="true" />
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><strong>Showing saved data.</strong> <span className="text-muted-foreground">{error}</span></span>
+                <Button size="sm" variant="secondary" onClick={retryLoad} loading={retrying}>Try again</Button>
+              </div>
+            )
           )}
-          {loading && <div className="hint-bar">Loading posts…</div>}
+          {loading && view === "calendar" && <CalendarSkeleton />}
+          {loading && view === "tables" && <TableSkeleton />}
+          {loading && view === "metrics" && <AnalyticsSkeleton />}
 
           <div hidden={view !== "media-upload"} className="view-enter">
             <MediaUpload />
           </div>
 
-          {view === "calendar" && !loading && (
+          {view === "calendar" && !loading && !(error && allPosts.length === 0) && (
             <div className="view-enter">
               <Calendar
                 year={currentMonth.year}
@@ -379,7 +394,7 @@ function AppContent() {
             </div>
           )}
 
-          {view === "tables" && !loading && (
+          {view === "tables" && !loading && !(error && allPosts.length === 0) && (
             <div className="view-enter"><Tables
               currentTab={tableTab}
               onTabChange={(tab) => { setTableTab(tab); setTablePage(1); }}
@@ -411,7 +426,7 @@ function AppContent() {
             /></div>
           )}
 
-          {view === "metrics" && !loading && <div className="view-enter"><Analysis posts={posts} /></div>}
+          {view === "metrics" && !loading && !(error && allPosts.length === 0) && <div className="view-enter"><Analysis posts={posts} /></div>}
         </div>
       </main>
 
