@@ -90,7 +90,6 @@ function AppContent() {
   const tablePageSize = 15;
   const [tablePage, setTablePage] = useState(initialUrl.tablePage);
   const [focusedTablePostId, setFocusedTablePostId] = useState<string | null>(null);
-  const [selectionMode, setSelectionMode] = useState(false);
 
   // ── Overlays: exactly one at a time. Payloads outlive `overlay` so exit animations keep their content. ──
   const [overlay, setOverlay] = useState<Overlay>(null);
@@ -101,7 +100,7 @@ function AppContent() {
   const closeOverlay = useCallback(() => setOverlay(null), []);
 
   // Route change closes every overlay (dialogs here; popovers and menus unmount with their view).
-  useEffect(() => { setOverlay(null); setSelectionMode(false); }, [view]);
+  useEffect(() => { setOverlay(null); }, [view]);
 
   const [printExport, setPrintExport] = useState<{ records: ExportPostRecord[]; period: string; platform: string } | null>(null);
   const [monthSync, setMonthSync] = useState<CalendarMonthSyncState>({ running: false, monthLabel: "", results: {} });
@@ -138,7 +137,6 @@ function AppContent() {
     if (!ids.length) return;
     setPendingDeletes((current) => new Set([...current, ...ids]));
     setOverlay((current) => (current === "edit" ? null : current));
-    setSelectionMode(false);
     dispatch({ type: "SET_SELECTED", payload: {} });
     let undone = false;
     const restore = () => setPendingDeletes((current) => { const next = new Set(current); ids.forEach((id) => next.delete(id)); return next; });
@@ -394,12 +392,9 @@ function AppContent() {
               onSortChange={(value) => { setTableSort(value); setTablePage(1); }}
               tableSortDir={tableSortDir}
               onSortDirChange={() => setTableSortDir((dir) => (dir === "asc" ? "desc" : "asc"))}
-              selectionMode={selectionMode}
-              onEnterDeleteMode={() => setSelectionMode(true)}
-              onExitDeleteMode={() => setSelectionMode(false)}
               onDeleteSelected={() => requestDelete(Object.keys(selectedPosts).filter((id) => selectedPosts[id]))}
               onExport={openExport}
-              onEditPost={openEdit}
+              onCreate={() => openCreate()}
               onViewPost={openEdit}
               onDeletePost={(id) => requestDelete([id])}
               onReusePost={openReuse}

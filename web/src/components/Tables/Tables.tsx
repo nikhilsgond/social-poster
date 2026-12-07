@@ -1,12 +1,32 @@
 // src/components/Tables/Tables.tsx
 import React, { useEffect, useMemo } from "react";
-import { PlatformIcon, platformDataMap, Platform } from "../common/PlatformIcon";
-import { useToast } from "../common/Toast";
-import type { Post } from "../../types/post";
-import { getStatusLabel, getStatusClass, STATUS_OPTIONS } from "../../types/post";
-import { FIELD_SCHEMA, METRIC_FIELDS } from "../../lib/contentTypes";
+import { ArrowDownNarrowWide, ArrowUpNarrowWide, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Copy, Download, ExternalLink, FileSearch, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { PlatformIcon, platformDataMap } from "../common/PlatformIcon";
+import type { Platform, Post } from "../../types/post";
+import { STATUS_OPTIONS } from "../../types/post";
+import { FIELD_SCHEMA } from "../../lib/contentTypes";
+import { formatDate, formatDateTime, formatTime, relativeTime } from "@/lib/dates";
+import { formatMetric } from "@/lib/metrics";
+import { showToast } from "@/components/common/Toast";
+import { EmptyState } from "@/components/app/EmptyState";
+import { PageHeader } from "@/components/app/PageHeader";
+import { StatusBadge } from "@/components/app/StatusBadge";
+import { TruncatedText } from "@/components/app/TruncatedText";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 const PLATFORMS: Platform[] = ["yt", "ig", "fb", "th", "li", "x"];
+const SORTS: [string, string][] = [
+  ["date", "Scheduled date"], ["publishedAt", "Published date"], ["views", "Views"], ["likes", "Likes"],
+  ["comments", "Comments"], ["platform", "Platform"], ["contentType", "Type"], ["status", "Status"],
+];
 
 interface TablesProps {
   currentTab: Platform | "all";
@@ -21,12 +41,9 @@ interface TablesProps {
   onSortChange: (val: string) => void;
   tableSortDir: string;
   onSortDirChange: () => void;
-  selectionMode: boolean;
-  onEnterDeleteMode: () => void;
-  onExitDeleteMode: () => void;
   onDeleteSelected: () => void;
   onExport: () => void;
-  onEditPost: (post: Post) => void;
+  onCreate: () => void;
   onViewPost: (post: Post) => void;
   onDeletePost: (id: string) => void;
   onReusePost: (post: Post) => void;
@@ -50,28 +67,6 @@ export interface TablePostQuery {
   tableSortDir: string;
 }
 
-function escapeHtml(str: string): string {
-  if (!str) return "";
-  // @ts-ignore
-  return str.replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
-}
-
-function truncate(str: string, n: number): string {
-  if (!str) return "";
-  return str.length > n ? str.slice(0, n - 1) + "\u2026" : str;
-}
-
-function relativeTime(ts: string | null | undefined): string {
-  if (!ts) return "\u2014";
-  const diff = Date.now() - Number(ts);
-  const min = 60000, hr = 3600000, day = 86400000;
-  if (diff < min) return "just now";
-  if (diff < hr) return Math.floor(diff / min) + "m ago";
-  if (diff < day) return Math.floor(diff / hr) + "h ago";
-  if (diff < day * 30) return Math.floor(diff / day) + "d ago";
-  return new Date(Number(ts)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
 function metricNumber(post: Post | null, key: string): number {
   const v = post ? Number((post as any)[key]) : 0;
   return Number.isFinite(v) ? v : 0;
@@ -86,7 +81,7 @@ export function getFilteredSortedPosts(posts: Post[], query: TablePostQuery): Po
     if (search) {
       const schema = FIELD_SCHEMA[post.platform] || FIELD_SCHEMA.x;
       const fields = schema.map((field) => (post as any)[field.key] || "").join(" ");
-      const haystack = `${post.platform} ${post.contentType || ""} ${fields} ${post.title || post.topic || post.content || ""}`.toLowerCase();
+      const haystack = `${post.platform} ${post.contentType || ""} ${fields} ${post.title || post.topic || post.content || post.caption || ""} ${post.platformPostId || ""}`.toLowerCase();
       if (!haystack.includes(search)) return false;
     }
     return true;
@@ -95,9 +90,7 @@ export function getFilteredSortedPosts(posts: Post[], query: TablePostQuery): Po
     if (query.tableSort === "views" || query.tableSort === "likes" || query.tableSort === "comments") {
       return (metricNumber(a, query.tableSort) - metricNumber(b, query.tableSort)) * direction;
     }
-    if (query.tableSort === "platform") {
-      return platformDataMap[a.platform].name.localeCompare(platformDataMap[b.platform].name) * direction;
-    }
+    if (query.tableSort === "platform") return platformDataMap[a.platform].name.localeCompare(platformDataMap[b.platform].name) * direction;
     if (query.tableSort === "contentType") return (a.contentType || "").localeCompare(b.contentType || "") * direction;
     if (query.tableSort === "status") return (a.status || "").localeCompare(b.status || "") * direction;
     if (query.tableSort === "publishedAt") return (a.publishedAt || "").localeCompare(b.publishedAt || "") * direction;
@@ -105,305 +98,233 @@ export function getFilteredSortedPosts(posts: Post[], query: TablePostQuery): Po
   });
 }
 
-function prettyDateShort(dateStr: string): string {
-  if (!dateStr) return "\u2014";
-  const parts = dateStr.split("-");
-  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
+const previewText = (post: Post) => post.title || post.caption || post.content || post.description || post.topic || "Untitled post";
+const metric = (post: Post, key: "views" | "likes" | "comments") => (post[key] == null ? "—" : formatMetric(Number(post[key])));
 
-function getPreview(post: Post): string {
-  switch (post.platform) {
-    case "yt": return post.title || "";
-    case "ig": return post.caption || post.topic || "";
-    case "fb": return post.content || post.topic || "";
-    default: return post.content || post.topic || "";
-  }
-}
-
-function formatPublishedAt(publishedAt: string | null | undefined): string {
-  if (!publishedAt) return "\u2014";
-  const parts = publishedAt.split("T");
-  const datePart = prettyDateShort(parts[0]);
-  const timePart = parts[1] ? parts[1].slice(0, 5) : "";
-  return timePart ? `${datePart} \u00b7 ${timePart}` : datePart;
+/** Row actions: frequent ones are the row click; rare ones live here. */
+function RowMenu({ post, onView, onReuse, onDelete }: { post: Post; onView: () => void; onReuse: () => void; onDelete: () => void }) {
+  const copyId = async () => {
+    try { await navigator.clipboard.writeText(post.platformPostId || ""); showToast("Copied", "Platform post ID copied.", "success", 1800); }
+    catch { showToast("Copy failed", "Clipboard is not available here.", "error"); }
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" data-row-control aria-label="Post actions" className="icon-btn" onClick={(event) => event.stopPropagation()}>
+          <MoreHorizontal className="size-4" aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" onClick={(event) => event.stopPropagation()}>
+        <DropdownMenuItem onSelect={onView}>{post.status === "published" ? <FileSearch /> : <Pencil />}{post.status === "published" ? "View details" : "Edit"}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onReuse}><Copy />Reuse</DropdownMenuItem>
+        {post.socialUrl && <DropdownMenuItem asChild><a href={post.socialUrl} target="_blank" rel="noopener noreferrer"><ExternalLink />Open on {platformDataMap[post.platform].name}</a></DropdownMenuItem>}
+        {post.platformPostId && <DropdownMenuItem onSelect={copyId}><Copy />Copy post ID</DropdownMenuItem>}
+        {post.status !== "published" && <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem destructive onSelect={onDelete}><Trash2 />Delete</DropdownMenuItem>
+        </>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 export const Tables: React.FC<TablesProps> = ({
   currentTab, onTabChange, tableSearch, onSearchChange,
   tableContentType, onContentTypeChange, tableStatus, onStatusChange,
   tableSort, onSortChange, tableSortDir, onSortDirChange,
-  selectionMode, onEnterDeleteMode, onExitDeleteMode, onDeleteSelected,
-  onExport, onEditPost, onViewPost, onDeletePost, onReusePost, onClearFilters,
+  onDeleteSelected, onExport, onCreate, onViewPost, onDeletePost, onReusePost, onClearFilters,
   selectedPosts, onToggleSelect, onSelectVisible, posts, pageSize, currentPage, onPageChange, focusPostId,
 }) => {
-  const { showToast } = useToast();
-  const isAllView = currentTab === "all";
-
-  // ── Filter & Sort ──
   const filteredPosts = useMemo(() => getFilteredSortedPosts(posts, {
-    currentTab,
-    tableSearch,
-    tableContentType,
-    tableStatus,
-    tableSort,
-    tableSortDir,
+    currentTab, tableSearch, tableContentType, tableStatus, tableSort, tableSortDir,
   }), [posts, currentTab, tableSearch, tableContentType, tableStatus, tableSort, tableSortDir]);
 
-  // ── Pagination (client-side on filtered results) ──
-  const totalFiltered = filteredPosts.length;
-  const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
-  const startIndex = (safePage - 1) * pageSize;
-  const paginatedPosts = filteredPosts.slice(startIndex, startIndex + pageSize);
+  const total = filteredPosts.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(currentPage, totalPages);
+  const pagePosts = filteredPosts.slice((page - 1) * pageSize, page * pageSize);
 
   useEffect(() => {
-    if (!focusPostId || !paginatedPosts.some((post) => post.id === focusPostId)) return;
+    if (!focusPostId || !pagePosts.some((post) => post.id === focusPostId)) return;
     const frame = window.requestAnimationFrame(() => {
       const row = document.getElementById(`table-row-${focusPostId}`);
       row?.scrollIntoView({ behavior: "smooth", block: "center" });
       row?.focus({ preventScroll: true });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [focusPostId, paginatedPosts]);
+  }, [focusPostId, pagePosts]);
 
-  const sourceForTypes = isAllView ? posts : posts.filter((p) => p.platform === currentTab);
-  const selectedCount = Object.keys(selectedPosts).filter((id) => selectedPosts[id]).length;
-  const allSelected = paginatedPosts.length > 0 && paginatedPosts.every((p) => !!selectedPosts[p.id]);
+  const platformsShown = PLATFORMS.filter((platform) => platform !== "li" && platform !== "x" || posts.some((post) => post.platform === platform));
+  const types = useMemo(() => [...new Set((currentTab === "all" ? posts : posts.filter((post) => post.platform === currentTab)).map((post) => String(post.contentType || "").trim()).filter(Boolean))].sort(), [posts, currentTab]);
+  const selectedIds = Object.keys(selectedPosts).filter((id) => selectedPosts[id]);
+  const pageSelected = pagePosts.filter((post) => selectedPosts[post.id]).length;
+  const headerChecked = pageSelected === 0 ? false : pageSelected === pagePosts.length ? true : "indeterminate";
+  const filtersActive = Boolean(tableSearch.trim()) || tableContentType !== "all" || tableStatus !== "all";
+  const SortIcon = tableSortDir === "desc" ? ArrowDownNarrowWide : ArrowUpNarrowWide;
 
-  function tableTypeOptions(pl: Post[]) {
-    const seen: Record<string, boolean> = { all: true };
-    const vals: string[] = ["all"];
-    pl.forEach((p) => { const t = String(p.contentType || "").trim(); if (t && !seen[t]) { seen[t] = true; vals.push(t); } });
-  // @ts-ignore
-    return vals.map((v) => <option key={v} value={v} selected={tableContentType === v ? true : undefined}>{v === "all" ? "All content types" : escapeHtml(v)}</option>);
-  }
-
-  const title = isAllView ? "All Platforms" : platformDataMap[currentTab as Platform].name;
-  const platformSchema = isAllView ? null : FIELD_SCHEMA[currentTab as Platform];
-  const headSchemaFields = platformSchema
-    ? platformSchema.map((f) => <th key={f.key}>{escapeHtml(f.label)}</th>)
-    : null;
-  const headMetrics = METRIC_FIELDS.map((m) => <th key={m.key}>{escapeHtml(m.label)}</th>);
-
-  // Column count for empty-row colSpan:
-  // [checkbox] + [platform(all)] + Date + Time + Status + [ContentType+Preview(all)|schema] + published + postID + socialUrl + metrics(3) + updated + actions
-  const colCount = (selectionMode ? 1 : 0)
-    + (isAllView ? 1 : 0)  // Platform column (all view only)
-    + 3  // Date, Time, Status
-    + (isAllView ? 2 : 0)  // ContentType + Preview (all view only)
-    + (platformSchema ? platformSchema.length : 0)  // schema fields (platform view)
-    + 1 + 1 + 1  // Published, PlatformPostId, SocialUrl
-    + METRIC_FIELDS.length
-    + 1 + 1;
-
-  function metricVal(p: Post, key: string): string {
-    const v = (p as any)[key];
-    return (v !== undefined && v !== null && v !== "") ? String(v) : "\u2014";
-  }
-
-  function renderRow(p: Post) {
-    const selected = !!selectedPosts[p.id];
-    const checkbox = selectionMode
-      ? <td style={{ width: 38 }} key={p.id + "_cb"}>
-          <input className="select-post" type="checkbox" data-action="select-post" data-id={p.id}
-            checked={selected} onChange={() => onToggleSelect(p.id)} aria-label="Select post" />
-        </td>
-      : null;
-
-    const metricCells = METRIC_FIELDS.map((m) => <td key={m.key} className="num table-cell-metric">{metricVal(p, m.key)}</td>);
-    const publishedCell = <td className="num table-cell-published" title={formatPublishedAt(p.publishedAt)}>{formatPublishedAt(p.publishedAt)}</td>;
-    const platformPostIdCell = <td className="num table-cell-long" title={p.platformPostId || ""}>{escapeHtml(p.platformPostId || "\u2014")}</td>;
-    const socialUrlCell = (
-      <td className="table-cell-long">
-        {p.socialUrl
-          ? <a href={p.socialUrl} target="_blank" rel="noopener noreferrer" className="link-cell" title={p.socialUrl}>{escapeHtml(truncate(p.socialUrl, 40))}</a>
-          : <span className="dim">\u2014</span>}
-      </td>
-    );
-    const actionsCell = (
-      <td className="table-cell-actions" data-row-control="true">
-        <div className="table-row-actions">
-          {p.status !== "published" && (
-            <button type="button" className="btn-secondary" data-action="edit-post" data-id={p.id} onClick={(e) => { e.stopPropagation(); onEditPost(p); }}>Edit</button>
-          )}
-          <button type="button" className="btn-secondary" onClick={(e) => { e.stopPropagation(); onReusePost(p); }}>Reuse</button>
-        </div>
-      </td>
-    );
-
-    const rowOnClick = selectionMode
-      ? (e: React.MouseEvent) => {
-          if ((e.target as HTMLElement).closest(".select-post, [data-row-control]")) return;
-          onToggleSelect(p.id);
-        }
-      : (e: React.MouseEvent) => {
-          const target = e.target as HTMLElement;
-          if (target.closest(".select-post") || target.closest("[data-row-control]")) return;
-          onViewPost(p);
-        };
-
-    if (isAllView) {
-      // ── All Platforms row ──
-      return (
-        <tr key={p.id} id={`table-row-${p.id}`} data-post-row={p.id} tabIndex={-1}
-            className={`${selected ? "selected-row " : ""}${focusPostId === p.id ? "row-highlight" : ""}`.trim()} onClick={rowOnClick}>
-          {checkbox}
-          <td className="table-cell-platform">{<PlatformIcon platform={p.platform} />}{escapeHtml(platformDataMap[p.platform].name)}</td>
-          <td className="num table-cell-date">{prettyDateShort(p.date)}</td>
-          <td className="num table-cell-time">{escapeHtml(p.time || "\u2014")}</td>
-          <td className="table-cell-status"><span className={`status-badge ${getStatusClass(p.status)}`}>{getStatusLabel(p.status)}</span></td>
-          <td className="num table-cell-type">{escapeHtml(p.contentType || "\u2014")}</td>
-          <td className="table-cell-copy">
-            <div className="table-cell-preview" title={escapeHtml(getPreview(p) || "")}>{escapeHtml(truncate(getPreview(p), 90))}</div>
-          </td>
-          {publishedCell}
-          {platformPostIdCell}
-          {socialUrlCell}
-          {metricCells}
-          <td className="table-cell-updated" title={relativeTime(p.metricsUpdatedAt)}>{relativeTime(p.metricsUpdatedAt)}</td>
-          {actionsCell}
-        </tr>
-      );
-    }
-
-    // ── Platform-specific row ──
-    const fieldCells = platformSchema
-      ? platformSchema.map((f) => {
-          const val = (p as any)[f.key] || "\u2014";
-          return <td key={f.key} className="table-cell-copy"><div className="table-cell-preview" title={escapeHtml(val)}>{escapeHtml(val)}</div></td>;
-        })
-      : null;
-
-    return (
-      <tr key={p.id} id={`table-row-${p.id}`} data-post-row={p.id} tabIndex={-1}
-          className={`${selected ? "selected-row " : ""}${focusPostId === p.id ? "row-highlight" : ""}`.trim()} onClick={rowOnClick}>
-        {checkbox}
-        <td className="num table-cell-date">{prettyDateShort(p.date)}</td>
-        <td className="num table-cell-time">{escapeHtml(p.time || "\u2014")}</td>
-        <td className="table-cell-status"><span className={`status-badge ${getStatusClass(p.status)}`}>{getStatusLabel(p.status)}</span></td>
-        {fieldCells}
-        {publishedCell}
-        {platformPostIdCell}
-        {socialUrlCell}
-        {metricCells}
-        <td className="table-cell-updated" title={relativeTime(p.metricsUpdatedAt)}>{relativeTime(p.metricsUpdatedAt)}</td>
-        {actionsCell}
-      </tr>
-    );
-  }
-
-  const emptyRow = totalFiltered === 0 ? <tr><td colSpan={colCount} className="empty-note">No posts match the current filters.</td></tr> : null;
+  const rowProps = (post: Post) => ({
+    id: `table-row-${post.id}`,
+    "data-post-row": post.id,
+    tabIndex: 0,
+    "data-state": selectedPosts[post.id] ? "selected" : undefined,
+    className: cn("cursor-pointer outline-none focus-visible:bg-panel-alt", focusPostId === post.id && "row-highlight"),
+    onClick: (event: React.MouseEvent) => { if (!(event.target as HTMLElement).closest("[data-row-control]")) onViewPost(post); },
+    onKeyDown: (event: React.KeyboardEvent) => { if (event.target === event.currentTarget && event.key === "Enter") onViewPost(post); },
+  });
 
   return (
     <div>
-      <div className="table-toolbar">
-        <div>
-          <h2 className="table-title" style={{ margin: 0, fontSize: "1.35rem", letterSpacing: "-0.02em" }}>
-            {!isAllView && <PlatformIcon platform={currentTab} />}{title}
-          </h2>
-          <div style={{ color: "var(--muted)", fontSize: ".76rem", marginTop: 3 }}>
-            {totalFiltered} matching post{totalFiltered !== 1 ? "s" : ""} \u00b7 Click any row to view details, Edit to modify
-          </div>
-        </div>
-        <div className="table-tabs">
-          <button type="button" className={`table-tab ${isAllView ? " active" : ""}`} data-action="table-tab" data-platform="all" onClick={() => onTabChange("all")}>All Platforms</button>
-          {PLATFORMS.map((p) => (
-            <button key={p} type="button" className={`table-tab ${currentTab === p ? " active" : ""}`} data-action="table-tab" data-platform={p} onClick={() => onTabChange(p)}>
-              <PlatformIcon platform={p} /> {platformDataMap[p].name}
-            </button>
+      <PageHeader
+        title="Posts"
+        description={`${total.toLocaleString()} ${total === 1 ? "post" : "posts"}${filtersActive ? " match the filters" : ""}`}
+        actions={<Button variant="secondary" onClick={onExport}><Download aria-hidden="true" />Export</Button>}
+      />
+
+      <Tabs value={currentTab} onValueChange={(value) => onTabChange(value as Platform | "all")}>
+        <TabsList aria-label="Platform" className="mb-3 w-full sm:w-fit">
+          <TabsTrigger value="all">All</TabsTrigger>
+          {platformsShown.map((platform) => (
+            <TabsTrigger key={platform} value={platform} aria-label={platformDataMap[platform].name}>
+              <PlatformIcon platform={platform} /><span className="max-sm:hidden">{platformDataMap[platform].name}</span>
+            </TabsTrigger>
           ))}
+        </TabsList>
+      </Tabs>
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-[1_1_16rem]">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
+          <Input type="search" value={tableSearch} placeholder="Search text, topics, post IDs…" aria-label="Search posts" className="pl-9" onChange={(event) => onSearchChange(event.target.value)} />
         </div>
+        <Select value={tableContentType} onValueChange={onContentTypeChange}>
+          <SelectTrigger aria-label="Content type" className="w-auto min-w-36 flex-1 sm:flex-none"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All types</SelectItem>
+            {types.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={tableStatus} onValueChange={onStatusChange}>
+          <SelectTrigger aria-label="Status" className="w-auto min-w-36 flex-1 sm:flex-none"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All statuses</SelectItem>
+            {STATUS_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <div className="flex flex-1 items-center gap-1 sm:flex-none">
+          <Select value={tableSort} onValueChange={onSortChange}>
+            <SelectTrigger aria-label="Sort by" className="w-auto min-w-40 flex-1"><span className="text-muted-foreground">Sort:</span><SelectValue /></SelectTrigger>
+            <SelectContent>{SORTS.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+          </Select>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="secondary" size="icon" onClick={onSortDirChange} aria-label={tableSortDir === "desc" ? "Sorted descending, switch to ascending" : "Sorted ascending, switch to descending"}>
+                <SortIcon aria-hidden="true" className="transition-transform duration-standard ease-out" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{tableSortDir === "desc" ? "Descending" : "Ascending"}</TooltipContent>
+          </Tooltip>
+        </div>
+        {filtersActive && <Button variant="ghost" onClick={onClearFilters}><X aria-hidden="true" />Clear</Button>}
       </div>
 
-      <div className="table-filters">
-        <input type="search" id="tableSearch" value={tableSearch} placeholder="Search posts, topics, captions, titles\u2026" aria-label="Search posts" onChange={(e) => onSearchChange(e.target.value)} />
-        <select id="tableContentType" aria-label="Filter by content type" value={tableContentType} onChange={(e) => onContentTypeChange(e.target.value)}>
-          {tableTypeOptions(sourceForTypes)}
-        </select>
-        <select id="tableStatus" aria-label="Filter by status" value={tableStatus} onChange={(e) => onStatusChange(e.target.value)}>
-          <option value="all">All statuses</option>
-          {STATUS_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </select>
-        <select id="tableSort" aria-label="Sort posts" value={tableSort} onChange={(e) => onSortChange(e.target.value)}>
-          <option value="date">Sort: Scheduled date</option>
-          <option value="publishedAt">Sort: Published date</option>
-          <option value="views">Sort: Views</option>
-          <option value="likes">Sort: Likes</option>
-          <option value="comments">Sort: Comments</option>
-          <option value="platform">Sort: Platform</option>
-          <option value="contentType">Sort: Content type</option>
-          <option value="status">Sort: Status</option>
-        </select>
-        <button type="button" className="btn-secondary btn-mini" data-action="sort-direction" onClick={onSortDirChange}>
-          {tableSortDir === "desc" ? "Descending" : "Ascending"}
-        </button>
-        <button type="button" className="btn-secondary btn-mini filter-clear" data-action="clear-table-filters" onClick={onClearFilters}>Clear</button>
-        <span className="table-filter-count">{filteredPosts.length} result{filteredPosts.length !== 1 ? "s" : ""}</span>
-      </div>
-
-      {selectionMode ? (
-        <div className="selection-toolbar">
-          <span className="selection-count">{selectedCount} selected</span>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: ".74rem", color: "var(--muted)" }}>
-            <input className="select-post" type="checkbox" data-action="select-all-visible" checked={allSelected} onChange={() => onSelectVisible(paginatedPosts.map((post) => post.id), !allSelected)} /> Select all visible
-          </label>
-          <button type="button" className="btn-danger" data-action="delete-selected" onClick={onDeleteSelected} disabled={!selectedCount}>Delete selected</button>
-          <button type="button" className="btn-secondary" data-action="exit-delete-mode" onClick={onExitDeleteMode}>Cancel</button>
-        </div>
-      ) : (
-        <div className="selection-toolbar">
-          <span className="selection-count">Delete mode is off</span>
-          <div className="toolbar-mini">
-            <button type="button" className="btn-danger" data-action="enter-delete-mode" onClick={onEnterDeleteMode}>Delete</button>
-            <button type="button" className="btn-secondary btn-mini" data-action="export" onClick={onExport}>Export</button>
-          </div>
+      {selectedIds.length > 0 && (
+        <div className="enter-fade sticky top-0 z-sticky mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-panel-alt px-3 py-2" role="region" aria-label="Bulk actions">
+          <span className="mr-auto text-sm font-semibold tabular-nums"><span className="count-bump" key={selectedIds.length}>{selectedIds.length}</span> selected</span>
+          <Button variant="ghost" size="sm" onClick={() => onSelectVisible(selectedIds, false)}>Clear selection</Button>
+          <Button variant="destructive" size="sm" className="delete-dip" onClick={onDeleteSelected}><Trash2 aria-hidden="true" />Delete {selectedIds.length}</Button>
         </div>
       )}
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              {selectionMode && <th style={{ width: 38 }} />}
-              {isAllView && <th className="table-cell-platform">Platform</th>}
-              <th className="table-cell-date">Scheduled Date</th>
-              <th className="table-cell-time">Time</th>
-              <th className="table-cell-status">Status</th>
-              {isAllView ? <><th className="table-cell-type">Content Type</th><th className="table-cell-copy">Preview</th></> : headSchemaFields}
-              <th className="table-cell-published">Published</th>
-              <th className="table-cell-long">Platform Post ID</th>
-              <th className="table-cell-long">Social URL</th>
-              {headMetrics}
-              <th className="table-cell-updated">Metrics Updated</th>
-              <th className="table-cell-actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {paginatedPosts.map((p) => renderRow(p))}
-            {emptyRow}
-          </tbody>
-        </table>
-      </div>
+      {total === 0 ? (
+        posts.length === 0
+          ? <EmptyState icon={Plus} title="No posts yet" description="Create your first post or import a batch from JSON." action={<Button onClick={onCreate}><Plus aria-hidden="true" />Create post</Button>} />
+          : <EmptyState icon={Search} title="No posts match these filters" description="Try another platform, type or status." action={<Button variant="secondary" onClick={onClearFilters}>Clear filters</Button>} />
+      ) : (
+        <>
+          {/* Desktop and tablet: table */}
+          <Table wrapperClassName="max-md:hidden" className="min-w-[920px] table-fixed">
+            <colgroup>
+              <col className="w-11" /><col /><col className="w-36" /><col className="w-32" /><col className="w-36" />
+              <col className="w-20" /><col className="w-20" /><col className="w-24" /><col className="w-24" /><col className="w-12" />
+            </colgroup>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="pr-0">
+                  <Checkbox aria-label="Select all on this page" checked={headerChecked} onCheckedChange={() => onSelectVisible(pagePosts.map((post) => post.id), headerChecked !== true)} />
+                </TableHead>
+                <TableHead>Post</TableHead>
+                <TableHead>Scheduled</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Published</TableHead>
+                <TableHead className="text-right">Views</TableHead>
+                <TableHead className="text-right">Likes</TableHead>
+                <TableHead className="text-right">Comments</TableHead>
+                <TableHead>Updated</TableHead>
+                <TableHead><span className="sr-only">Actions</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="stagger">
+              {pagePosts.map((post) => (
+                <TableRow key={post.id} {...rowProps(post)}>
+                  <TableCell className="pr-0" data-row-control>
+                    <Checkbox aria-label="Select post" checked={Boolean(selectedPosts[post.id])} onCheckedChange={() => onToggleSelect(post.id)} />
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <PlatformIcon platform={post.platform} className="mt-0.5" />
+                      <div className="min-w-0">
+                        <TruncatedText text={previewText(post)} lines={2} className="font-medium" />
+                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{platformDataMap[post.platform].name} · {post.contentType || "Post"}</span>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap tabular-nums">{formatDate(post.date)}<span className="block text-xs text-muted-foreground">{formatTime(post.time)}</span></TableCell>
+                  <TableCell><StatusBadge status={post.status} /></TableCell>
+                  <TableCell className="whitespace-nowrap text-sm tabular-nums">{post.publishedAt ? formatDateTime(post.publishedAt) : <span className="text-subtle">—</span>}</TableCell>
+                  <TableCell className="text-right tabular-nums">{metric(post, "views")}</TableCell>
+                  <TableCell className="text-right tabular-nums">{metric(post, "likes")}</TableCell>
+                  <TableCell className="text-right tabular-nums">{metric(post, "comments")}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{relativeTime(post.metricsUpdatedAt)}</TableCell>
+                  <TableCell className="px-1" data-row-control>
+                    <RowMenu post={post} onView={() => onViewPost(post)} onReuse={() => onReusePost(post)} onDelete={() => onDeletePost(post.id)} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
 
-      {/* ── Pagination ── */}
-      {totalFiltered > 0 && (
-        <div className="table-pagination">
-          <span className="page-info">
-            {((safePage - 1) * pageSize + 1)}
-            {"\u2013"}
-            {Math.min(safePage * pageSize, totalFiltered)} of {totalFiltered} posts
-          </span>
-          <div className="page-controls">
-            <button type="button" className="btn-secondary btn-mini" onClick={() => onPageChange(1)} disabled={safePage === 1}>First</button>
-            <button type="button" className="btn-secondary btn-mini" onClick={() => onPageChange(safePage - 1)} disabled={safePage === 1}>Prev</button>
-            <span style={{ color: "var(--muted)", fontSize: ".72rem" }}>Page {safePage} of {totalPages}</span>
-            <button type="button" className="btn-secondary btn-mini" onClick={() => onPageChange(safePage + 1)} disabled={safePage === totalPages}>Next</button>
-            <button type="button" className="btn-secondary btn-mini" onClick={() => onPageChange(totalPages)} disabled={safePage === totalPages}>Last</button>
-          </div>
-        </div>
+          {/* Phones: cards */}
+          <ul className="stagger flex flex-col gap-2 md:hidden">
+            {pagePosts.map((post) => (
+              <li key={post.id} {...rowProps(post)} className={cn("flex min-w-0 cursor-pointer gap-3 rounded-lg border border-border bg-card p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring", selectedPosts[post.id] && "border-border-strong bg-panel-alt", focusPostId === post.id && "row-highlight")}>
+                <div data-row-control className="pt-0.5"><Checkbox aria-label="Select post" checked={Boolean(selectedPosts[post.id])} onCheckedChange={() => onToggleSelect(post.id)} /></div>
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <PlatformIcon platform={post.platform} />
+                    <span className="truncate">{post.contentType || "Post"}</span>
+                    <StatusBadge status={post.status} />
+                  </div>
+                  <TruncatedText text={previewText(post)} lines={2} className="text-sm font-medium" />
+                  <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                    {formatDate(post.date)} · {formatTime(post.time)}{post.views != null && <> · {metric(post, "views")} views</>}
+                  </p>
+                </div>
+                <div data-row-control><RowMenu post={post} onView={() => onViewPost(post)} onReuse={() => onReusePost(post)} onDelete={() => onDeletePost(post.id)} /></div>
+              </li>
+            ))}
+          </ul>
+
+          <nav aria-label="Pagination" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+            <span className="tabular-nums">{((page - 1) * pageSize + 1).toLocaleString()}–{Math.min(page * pageSize, total).toLocaleString()} of {total.toLocaleString()}</span>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="icon" aria-label="First page" onClick={() => onPageChange(1)} disabled={page === 1}><ChevronsLeft aria-hidden="true" /></Button>
+              <Button variant="ghost" size="icon" aria-label="Previous page" onClick={() => onPageChange(page - 1)} disabled={page === 1}><ChevronLeft aria-hidden="true" /></Button>
+              <span className="px-2 tabular-nums">Page {page} of {totalPages}</span>
+              <Button variant="ghost" size="icon" aria-label="Next page" onClick={() => onPageChange(page + 1)} disabled={page === totalPages}><ChevronRight aria-hidden="true" /></Button>
+              <Button variant="ghost" size="icon" aria-label="Last page" onClick={() => onPageChange(totalPages)} disabled={page === totalPages}><ChevronsRight aria-hidden="true" /></Button>
+            </div>
+          </nav>
+        </>
       )}
     </div>
   );
