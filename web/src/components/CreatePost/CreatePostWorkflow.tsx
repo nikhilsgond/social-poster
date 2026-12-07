@@ -170,7 +170,7 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
       setContentError("Upload at least two images before continuing.");
       return;
     }
-    if (contentMode !== "text" && !media) {
+    if (contentMode !== "text" && contentMode !== "multiple-images" && !media) {
       setContentError(contentMode === "upload" ? "Upload media successfully before continuing." : "Validate the media URL before continuing.");
       return;
     }
