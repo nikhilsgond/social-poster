@@ -15,14 +15,15 @@ import {
   type DestinationProcessResult,
 } from "../../lib/createPostWorkflow";
 import { platformDataMap } from "../common/PlatformIcon";
-import { CreateWorkflowTabs, type CreateWorkflowMode } from "../CreatePost/CreateWorkflowTabs";
+import { DialogBody, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { useRequestClose } from "@/components/app/FormDialog";
 
 interface BulkImportModalProps {
   posts: Post[];
   onCreate: (post: NewPost) => Promise<AddPostDetailedResult>;
-  onClose: () => void;
-  onModeChange: (mode: CreateWorkflowMode) => void;
   onProcessingChange?: (processing: boolean) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 type Phase = "input" | "preview" | "results";
@@ -40,10 +41,10 @@ const mediaLabel = (row: BulkJsonPreviewRow) => {
 export const BulkImportModal: React.FC<BulkImportModalProps> = ({
   posts,
   onCreate,
-  onClose,
-  onModeChange,
   onProcessingChange,
+  onDirtyChange,
 }) => {
+  const requestClose = useRequestClose();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [jsonText, setJsonText] = useState(BULK_JSON_TEMPLATE);
   const [phase, setPhase] = useState<Phase>("input");
@@ -123,22 +124,15 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
     onProcessingChange?.(false);
   };
 
+  const dirty = phase !== "results" && jsonText !== BULK_JSON_TEMPLATE;
+  React.useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+
   const successful = results.filter((result) => result.state === "success").length;
   const failed = results.filter((result) => result.state === "failed").length;
 
   return (
-    <div className="overlay" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !processing) onClose();
-    }}>
-      <section className="panel create-workflow bulk-json-workflow" role="dialog" aria-modal="true" aria-labelledby="bulk-json-title">
-        <header className="create-header">
-          <div><h3 id="bulk-json-title">Create Post</h3><p className="sub">Validate and schedule up to {MAX_BULK_JSON_POSTS} independent posts from JSON.</p></div>
-          <button type="button" className="cal-preview-close" onClick={onClose} disabled={processing}>×</button>
-        </header>
-
-        <CreateWorkflowTabs active="json" onChange={onModeChange} disabled={processing || validating} />
-
-        <div className="create-body bulk-json-body">
+    <>
+      <DialogBody className="create-body bulk-json-body">
           {phase === "input" && (
             <div>
               <h4>JSON input</h4>
@@ -207,19 +201,17 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
               </div>
             </div>
           )}
-        </div>
+      </DialogBody>
 
-        <div className="panel-actions create-actions">
-          <div className="left">{phase === "preview" && <button type="button" className="btn-secondary" onClick={() => setPhase("input")}>Edit JSON</button>}</div>
-          <div className="right">
-            {phase === "input" && <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>}
-            {phase === "input" && <button type="button" className="btn-primary" onClick={validate} disabled={!jsonText.trim() || validating}>{validating ? "Validating media…" : "Validate & Preview"}</button>}
-            {phase === "preview" && <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>}
-            {phase === "preview" && <button type="button" className="btn-primary" onClick={processRows} disabled={!validation?.valid}>Confirm & Process</button>}
-            {phase === "results" && !processing && <button type="button" className="btn-primary" onClick={onClose}>Done</button>}
-          </div>
+      <DialogFooter className="justify-between">
+        <div>{phase === "preview" && <Button type="button" variant="ghost" onClick={() => setPhase("input")}>Edit JSON</Button>}</div>
+        <div className="flex gap-2">
+          {phase !== "results" && <Button type="button" variant="secondary" onClick={requestClose}>Cancel</Button>}
+          {phase === "input" && <Button type="button" onClick={validate} disabled={!jsonText.trim()} loading={validating}>Validate and preview</Button>}
+          {phase === "preview" && <Button type="button" className="launch-dip" onClick={processRows} disabled={!validation?.valid}>Schedule {validation?.rows.length ?? 0} posts</Button>}
+          {phase === "results" && <Button type="button" onClick={requestClose} loading={processing}>Done</Button>}
         </div>
-      </section>
-    </div>
+      </DialogFooter>
+    </>
   );
 };

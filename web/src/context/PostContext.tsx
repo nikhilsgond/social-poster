@@ -70,7 +70,7 @@ interface PostContextType {
   addPost: (post: NewPost) => Promise<void>;
   addPostDetailed: (post: NewPost) => Promise<AddPostDetailedResult>;
   updatePost: (id: string, changes: Partial<Post>) => Promise<void>;
-  deletePost: (id: string) => Promise<void>;
+  deletePost: (id: string, options?: { notify?: boolean }) => Promise<boolean>;
   bulkAddPosts: (posts: NewPost[]) => Promise<Post[]>;
   movePost: (id: string, newDate: string) => Promise<void>;
   refreshPosts: (scope?: PostsRefreshScope) => Promise<void>;
@@ -310,15 +310,17 @@ export function PostProvider({ children }: { children: React.ReactNode }) {
     }
   }, [showToast, persistChanges]);
 
-  const deletePostFn = useCallback(async (id: string) => {
+  const deletePostFn = useCallback(async (id: string, options: { notify?: boolean } = {}) => {
     try {
       dispatch({ type: "PUSH_SNAPSHOT" });
       await supabaseDeletePost(id);
       await persistChanges([], id);
       dispatch({ type: "DELETE_POST", payload: id });
-      showToast("Post deleted", "Post removed.", "info");
+      if (options.notify !== false) showToast("Post deleted", "Post removed.", "info");
+      return true;
     } catch (err: any) {
-      showToast("Error", formatSupabaseError(err), "error");
+      showToast("Couldn't delete post", formatSupabaseError(err), "error");
+      return false;
     }
   }, [showToast, persistChanges]);
 

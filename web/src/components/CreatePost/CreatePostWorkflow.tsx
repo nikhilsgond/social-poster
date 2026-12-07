@@ -30,7 +30,9 @@ import {
   uploadMediaFile,
   validateMediaFile,
 } from "../../lib/cloudinary";
-import { CreateWorkflowTabs, type CreateWorkflowMode } from "./CreateWorkflowTabs";
+import { DialogBody, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { useRequestClose } from "@/components/app/FormDialog";
 import { MultipleImagesSource } from "./MultipleImagesSource";
 
 interface CreatePostWorkflowProps {
@@ -38,9 +40,8 @@ interface CreatePostWorkflowProps {
   initialDate?: string;
   initialPlatform?: PublishingPlatform;
   onCreate: (post: NewPost) => Promise<AddPostDetailedResult>;
-  onClose: () => void;
   onProcessingChange?: (processing: boolean) => void;
-  onModeChange?: (mode: CreateWorkflowMode) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 type Step = "content" | "platforms" | "details" | "review" | "results";
@@ -70,10 +71,10 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
   initialDate,
   initialPlatform,
   onCreate,
-  onClose,
   onProcessingChange,
-  onModeChange,
+  onDirtyChange,
 }) => {
+  const requestClose = useRequestClose();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>("content");
   const [contentMode, setContentMode] = useState<ContentMode>("text");
@@ -300,30 +301,22 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
     );
   };
 
+  const dirty = step !== "results" && (step !== "content" || Boolean(media) || images.length > 0 || Boolean(mediaUrlInput.trim()));
+  React.useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+
   const successful = results.filter((result) => result.state === "success").length;
   const failed = results.filter((result) => result.state === "failed").length;
 
   return (
-    <div className="overlay" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !processing) onClose();
-    }}>
-      <section className="panel create-workflow" role="dialog" aria-modal="true" aria-labelledby="create-title">
-        <header className="create-header">
-          <div><h3 id="create-title">Create Post</h3><p className="sub">Create one or more independent destination posts.</p></div>
-          <button type="button" className="cal-preview-close" onClick={onClose} disabled={processing}>×</button>
-        </header>
-
-        <CreateWorkflowTabs active="single" onChange={(mode) => onModeChange?.(mode)} disabled={processing} />
-
-        <ol className="create-steps" aria-label="Create Post progress">
+    <>
+      <DialogBody className="create-body">
+        <ol className="create-steps" aria-label="Progress">
           {STEPS.map((item, index) => (
-            <li key={item.key} className={`${item.key === step ? "active" : ""}${index < currentStepIndex ? " complete" : ""}`}>
+            <li key={item.key} aria-current={item.key === step ? "step" : undefined} className={`${item.key === step ? "active" : ""}${index < currentStepIndex ? " complete" : ""}`}>
               <span>{index + 1}</span>{item.label}
             </li>
           ))}
         </ol>
-
-        <div className="create-body">
           {step === "content" && (
             <div>
               <h4>Choose the source content</h4>
@@ -532,22 +525,21 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
               </div>
             </div>
           )}
-        </div>
+      </DialogBody>
 
-        <footer className="panel-actions create-actions">
-          <div>
-            {step !== "content" && step !== "results" && <button type="button" className="btn-secondary" onClick={() => setStep(STEPS[currentStepIndex - 1].key)}>Back</button>}
-          </div>
-          <div className="right">
-            {step !== "results" && <button type="button" className="btn-secondary" onClick={onClose} disabled={processing}>Cancel</button>}
-            {step === "content" && <button type="button" className="btn-primary" onClick={goToPlatforms} disabled={uploading || validatingUrl}>Next</button>}
-            {step === "platforms" && <button type="button" className="btn-primary" onClick={goToDetails} disabled={!selectedKeys.length}>Next</button>}
-            {step === "details" && <button type="button" className="btn-primary" onClick={goToReview}>Review</button>}
-            {step === "review" && <button type="button" className="btn-primary" onClick={processDestinations} disabled={conflicts.length > 0}>Confirm and process</button>}
-            {step === "results" && !processing && <button type="button" className="btn-primary" onClick={onClose}>Close</button>}
-          </div>
-        </footer>
-      </section>
-    </div>
+      <DialogFooter className="justify-between">
+        <div>
+          {step !== "content" && step !== "results" && <Button type="button" variant="ghost" onClick={() => setStep(STEPS[currentStepIndex - 1].key)}>Back</Button>}
+        </div>
+        <div className="flex gap-2">
+          {step !== "results" && <Button type="button" variant="secondary" onClick={requestClose} disabled={processing}>Cancel</Button>}
+          {step === "content" && <Button type="button" onClick={goToPlatforms} disabled={uploading || validatingUrl}>Next</Button>}
+          {step === "platforms" && <Button type="button" onClick={goToDetails} disabled={!selectedKeys.length}>Next</Button>}
+          {step === "details" && <Button type="button" onClick={goToReview}>Review</Button>}
+          {step === "review" && <Button type="button" className="launch-dip" onClick={processDestinations} disabled={conflicts.length > 0}>Schedule {destinations.length} {destinations.length === 1 ? "post" : "posts"}</Button>}
+          {step === "results" && <Button type="button" onClick={requestClose} loading={processing}>Done</Button>}
+        </div>
+      </DialogFooter>
+    </>
   );
 };

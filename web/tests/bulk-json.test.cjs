@@ -22,8 +22,8 @@ function loader(overrides = {}) {
       fetch: overrides.fetch || (async () => ({ ok: true, headers: new Headers({ "content-type": "image/png" }) })),
       require(name) {
         if (Object.hasOwn(overrides, name)) return overrides[name];
-        if (!name.startsWith(".")) return require(name);
-        const base = path.resolve(path.dirname(filename), name);
+        if (!name.startsWith(".") && !name.startsWith("@/")) return require(name);
+        const base = name.startsWith("@/") ? path.resolve(__dirname, "../src", name.slice(2)) : path.resolve(path.dirname(filename), name);
         const target = [base, `${base}.ts`, `${base}.tsx`].find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
         if (!target) throw Error(`Missing test module: ${name}`);
         return load(target);
@@ -128,14 +128,21 @@ test("previews and progressively processes all 100 rows, preserving independent 
     useRef(initial) { const index = cursor++; if (!(index in hooks)) hooks[index] = { current: initial }; return hooks[index]; },
     useState(initial) { const index = cursor++; if (!(index in hooks)) hooks[index] = initial;
       return [hooks[index], (value) => { hooks[index] = typeof value === "function" ? value(hooks[index]) : value; }]; },
+    useEffect() {},
   };
+  react.default = react;
   const jsx = (type, props) => ({ type, props });
-  const { BulkImportModal } = loader({ react, "react/jsx-runtime": { jsx, jsxs: jsx } })("../src/components/BulkImport/BulkImportModal.tsx");
+  // Dialog chrome renders as plain elements so the tree can be searched by tag.
+  const { BulkImportModal } = loader({ react, "react/jsx-runtime": { jsx, jsxs: jsx },
+    "@/components/ui/button": { Button: "button" },
+    "@/components/ui/dialog": { DialogBody: "div", DialogFooter: "div" },
+    "@/components/app/FormDialog": { useRequestClose: () => () => {} },
+  })("../src/components/BulkImport/BulkImportModal.tsx");
   let tree;
   const created = [];
   const processingFlags = [];
   let releaseFirst;
-  const props = { posts: [], onClose() {}, onModeChange() {}, onProcessingChange: (flag) => processingFlags.push(flag),
+  const props = { posts: [], onProcessingChange: (flag) => processingFlags.push(flag),
     async onCreate(post) {
       created.push(post);
       if (created.length === 1) await new Promise((resolve) => { releaseFirst = resolve; });
@@ -146,16 +153,16 @@ test("previews and progressively processes all 100 rows, preserving independent 
   const render = () => { cursor = 0; tree = BulkImportModal(props); };
   const button = (label) => nodes(tree, (node) => node.type === "button" && text(node) === label)[0];
   render();
-  assert.match(text(tree), /up to 100 independent posts/);
+  assert.match(text(tree), /schemaVersion 1/);
   nodes(tree, (node) => node.type === "textarea")[0].props.onChange({ target: {
     value: documentFor(Array.from({ length: 100 }, (_, index) => entry(index))),
   } });
   render();
-  await button("Validate & Preview").props.onClick();
+  await button("Validate and preview").props.onClick();
   render();
   assert.equal(nodes(tree, (node) => node.type === "tbody")[0].props.children.length, 100);
-  assert.equal(button("Confirm & Process").props.disabled, false);
-  const pending = button("Confirm & Process").props.onClick();
+  assert.equal(button("Schedule 100 posts").props.disabled, false);
+  const pending = button("Schedule 100 posts").props.onClick();
   render();
   let results = nodes(tree, (node) => node.props.className === "create-results")[0].props.children;
   assert.equal(results.length, 100);

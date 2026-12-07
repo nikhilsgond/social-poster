@@ -1,0 +1,60 @@
+import * as React from "react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/app/ConfirmDialog";
+import { cn } from "@/lib/utils";
+
+interface FormDialogProps {
+  open: boolean;
+  onClose: () => void;
+  /** Unsaved input: closing asks "Discard changes?" first. */
+  dirty?: boolean;
+  /** Work in flight: closing is blocked. */
+  busy?: boolean;
+  className?: string;
+  children: React.ReactNode;
+  "aria-describedby"?: string;
+}
+
+const RequestCloseContext = React.createContext<() => void>(() => {});
+/** Call from Cancel buttons inside a FormDialog so they share the dirty check. */
+export const useRequestClose = () => React.useContext(RequestCloseContext);
+
+/**
+ * Dialog for forms. Esc, backdrop click, the X and Cancel all go through
+ * one close path: busy blocks it, dirty confirms it, clean closes at once.
+ * Callers remount the form on open (key) so state resets after close.
+ */
+export function FormDialog({ open, onClose, dirty = false, busy = false, className, children, ...rest }: FormDialogProps) {
+  const [confirming, setConfirming] = React.useState(false);
+  const requestClose = React.useCallback(() => {
+    if (busy) return;
+    if (dirty) setConfirming(true);
+    else onClose();
+  }, [busy, dirty, onClose]);
+
+  return (
+    <RequestCloseContext.Provider value={requestClose}>
+      <Dialog open={open} onOpenChange={(next) => { if (!next) requestClose(); }}>
+        <DialogContent
+          className={cn(className)}
+          aria-describedby={rest["aria-describedby"]}
+          showClose={!busy}
+          onInteractOutside={(event) => { if (busy || dirty) event.preventDefault(); if (!busy && dirty) setConfirming(true); }}
+        >
+          {children}
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Discard changes?"
+        description="Your edits in this dialog will be lost."
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        destructive
+        // Let the confirm layer finish closing first; closing both modal layers in one tick leaves body pointer-events locked.
+        onConfirm={() => { setConfirming(false); window.setTimeout(onClose, 0); }}
+      />
+    </RequestCloseContext.Provider>
+  );
+}

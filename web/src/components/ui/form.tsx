@@ -65,6 +65,7 @@ function FormMessage({ className, children, ...props }: React.ComponentProps<"p"
   const { error, formMessageId } = useFormField();
   const body = error ? String(error.message ?? "") : children;
   if (!body) return null;
+  if (!error) return <p id={formMessageId} className={cn("truncate text-xs text-subtle", className)} {...props}>{body}</p>;
   return <p id={formMessageId} role="alert" className={cn("field-error text-xs font-medium text-destructive", className)} {...props}>{body}</p>;
 }
 

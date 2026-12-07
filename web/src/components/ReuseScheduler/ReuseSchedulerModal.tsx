@@ -1,9 +1,12 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CONTENT_TYPES, FIELD_SCHEMA, getContentTypeCapability, isPublishingPlatform } from "../../lib/contentTypes";
 import { buildScheduledAt, parseImportedPosts, validatePost } from "../../lib/validation";
 import { usePostContext } from "../../context/PostContext";
 import { useToast } from "../common/Toast";
 import { PlatformIcon, platformDataMap } from "../common/PlatformIcon";
+import { FormDialog, useRequestClose } from "@/components/app/FormDialog";
+import { DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import type { Platform, Post } from "../../types/post";
 
 const SUPPORTED_PLATFORMS: Platform[] = ["ig", "th", "fb", "yt"];
@@ -24,6 +27,7 @@ type ReuseDraft = {
 };
 
 interface ReuseSchedulerModalProps {
+  open: boolean;
   sourcePost: Post | null;
   onClose: () => void;
 }
@@ -77,7 +81,18 @@ function editablePayload(draft: ReuseDraft): Omit<Post, "id" | "createdAt" | "up
   };
 }
 
-export const ReuseSchedulerModal: React.FC<ReuseSchedulerModalProps> = ({ sourcePost, onClose }) => {
+export const ReuseSchedulerModal: React.FC<ReuseSchedulerModalProps> = ({ open, sourcePost, onClose }) => {
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  return (
+    <FormDialog open={open} onClose={onClose} dirty={dirty} busy={saving} className="sm:max-w-3xl">
+      <ReuseForm sourcePost={sourcePost} onClose={onClose} onDirtyChange={setDirty} onSavingChange={setSaving} />
+    </FormDialog>
+  );
+};
+
+const ReuseForm: React.FC<{ sourcePost: Post | null; onClose: () => void; onDirtyChange: (dirty: boolean) => void; onSavingChange: (saving: boolean) => void }> = ({ sourcePost, onClose, onDirtyChange, onSavingChange }) => {
+  const requestClose = useRequestClose();
   const { bulkAddPosts } = usePostContext();
   const { showToast } = useToast();
   const [drafts, setDrafts] = useState<ReuseDraft[]>([makeDraft(sourcePost)]);
@@ -88,6 +103,10 @@ export const ReuseSchedulerModal: React.FC<ReuseSchedulerModalProps> = ({ source
   const [jsonWarnings, setJsonWarnings] = useState<string[]>([]);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [initial] = useState(() => JSON.stringify(drafts.map(({ key: _key, ...rest }) => rest)));
+  const dirty = Boolean(jsonText.trim()) || JSON.stringify(drafts.map(({ key: _key, ...rest }) => rest)) !== initial;
+  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => { onSavingChange(saving); }, [saving, onSavingChange]);
 
   const updateDraft = useCallback((key: string, changes: Partial<ReuseDraft>) => {
     setDrafts((items) => items.map((item) => item.key === key ? { ...item, ...changes } : item));
@@ -183,15 +202,16 @@ export const ReuseSchedulerModal: React.FC<ReuseSchedulerModalProps> = ({ source
   })), [drafts]);
 
   return (
-    <div className="overlay" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="panel reuse-panel" role="dialog" aria-modal="true" aria-label="Reuse and schedule content">
-        <h3>Reuse &amp; Schedule</h3>
-        <p className="sub">
-          {sourcePost ? "Create independent posts from this content. The original and its publishing history stay unchanged." : "Prepare up to 10 independent posts, then review them before saving."}
-        </p>
-
-        {step === "edit" ? (
-          <>
+    <>
+      <DialogHeader>
+        <DialogTitle>Reuse and schedule</DialogTitle>
+        <DialogDescription>
+          {sourcePost ? "Create new posts from this content. The original and its history stay unchanged." : `Prepare up to ${MAX_ITEMS} posts, then review them before saving.`}
+        </DialogDescription>
+      </DialogHeader>
+      {step === "edit" ? (
+        <>
+          <DialogBody>
             <div className="reuse-tabs">
               <button type="button" className={activeTool === "manual" ? "active" : ""} onClick={() => setActiveTool("manual")}>Manual</button>
               <button type="button" className={activeTool === "json" ? "active" : ""} onClick={() => setActiveTool("json")}>JSON</button>
@@ -251,10 +271,15 @@ export const ReuseSchedulerModal: React.FC<ReuseSchedulerModalProps> = ({ source
             )}
 
             {!!validationErrors.length && <div className="bulk-errors">{validationErrors.map((error, index) => <div className="error" key={index}>{error}</div>)}</div>}
-            <div className="panel-actions"><button type="button" className="btn-secondary" onClick={onClose}>Cancel</button><div className="right"><button type="button" className="btn-primary" onClick={review}>Review schedule</button></div></div>
-          </>
-        ) : (
-          <>
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={requestClose}>Cancel</Button>
+            <Button type="button" onClick={review}>Review schedule</Button>
+          </DialogFooter>
+        </>
+      ) : (
+        <>
+          <DialogBody>
             <div className="bulk-ok"><strong>{drafts.length} post{drafts.length === 1 ? "" : "s"} ready.</strong> Nothing is saved until you confirm.</div>
             <div className="reuse-preview-list">
               {previewRows.map((draft) => (
@@ -265,10 +290,13 @@ export const ReuseSchedulerModal: React.FC<ReuseSchedulerModalProps> = ({ source
                 </div>
               ))}
             </div>
-            <div className="panel-actions"><button type="button" className="btn-secondary" onClick={() => setStep("edit")}>Back to edit</button><div className="right"><button type="button" className="btn-primary" onClick={confirm} disabled={saving}>{saving ? "Saving…" : `Confirm ${drafts.length} post${drafts.length === 1 ? "" : "s"}`}</button></div></div>
-          </>
-        )}
-      </div>
-    </div>
+          </DialogBody>
+          <DialogFooter className="justify-between">
+            <Button type="button" variant="ghost" onClick={() => setStep("edit")}>Back to edit</Button>
+            <Button type="button" className="launch-dip" onClick={confirm} loading={saving}>Schedule {drafts.length} {drafts.length === 1 ? "post" : "posts"}</Button>
+          </DialogFooter>
+        </>
+      )}
+    </>
   );
 };

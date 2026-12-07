@@ -31,14 +31,16 @@ import {
 } from "../../lib/strategyWorkflow";
 import { getSupportedTypes, isImageFile, isVideoFile, uploadMediaFile, validateMediaFile } from "../../lib/cloudinary";
 import { PlatformIcon, platformDataMap } from "../common/PlatformIcon";
-import { CreateWorkflowTabs, type CreateWorkflowMode } from "./CreateWorkflowTabs";
+import { DialogBody, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { useRequestClose } from "@/components/app/FormDialog";
+import { showToast } from "@/components/common/Toast";
 
 interface StrategyWorkflowProps {
   posts: Post[];
   onCreate: (post: NewPost) => Promise<AddPostDetailedResult>;
-  onClose: () => void;
-  onModeChange: (mode: CreateWorkflowMode) => void;
   onProcessingChange?: (processing: boolean) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 type Step = "strategy" | "slots" | "metadata" | "review" | "results";
@@ -78,7 +80,8 @@ function metadataFields(platform: PublishingPlatform): Array<"title" | "caption"
   return ["title", "description"];
 }
 
-export const StrategyWorkflow: React.FC<StrategyWorkflowProps> = ({ posts, onCreate, onClose, onModeChange, onProcessingChange }) => {
+export const StrategyWorkflow: React.FC<StrategyWorkflowProps> = ({ posts, onCreate, onProcessingChange, onDirtyChange }) => {
+  const requestClose = useRequestClose();
   const [strategies, setStrategies] = useState<PublishingStrategy[]>(loadStrategies);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [strategyName, setStrategyName] = useState("");
@@ -132,9 +135,10 @@ export const StrategyWorkflow: React.FC<StrategyWorkflowProps> = ({ posts, onCre
   };
 
   const deleteStrategy = (strategy: PublishingStrategy) => {
-    if (!window.confirm(`Delete strategy "${strategy.name}"?`)) return;
+    const previous = strategies;
     persist(strategies.filter((item) => item.id !== strategy.id));
     if (editingId === strategy.id) resetEditor();
+    showToast("Strategy deleted", strategy.name, "info", 6000, { label: "Undo", onClick: () => persist(previous) });
   };
 
   const useStrategy = (strategy: PublishingStrategy) => {
@@ -318,17 +322,16 @@ export const StrategyWorkflow: React.FC<StrategyWorkflowProps> = ({ posts, onCre
     onProcessingChange?.(false);
   };
 
+  const dirty = (step !== "strategy" && step !== "results") || (step === "strategy" && Boolean(strategyName.trim()));
+  React.useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+
   const successful = results.filter((result) => result.state === "success").length;
   const failed = results.filter((result) => result.state === "failed").length;
 
   return (
-    <div className="overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !processing) onClose(); }}>
-      <section className="panel create-workflow strategy-workflow" role="dialog" aria-modal="true" aria-labelledby="strategy-title">
-        <header className="create-header"><div><h3 id="strategy-title">Create Post</h3><p className="sub">Build and use reusable destination strategies.</p></div><button type="button" className="cal-preview-close" onClick={onClose} disabled={processing}>×</button></header>
-        <CreateWorkflowTabs active="strategy" onChange={onModeChange} disabled={processing} />
-        <ol className="create-steps strategy-steps" aria-label="Strategy progress">{["Strategy", "Base date & slots", "Metadata", "Review", "Results"].map((label, index) => <li key={label} className={index === ["strategy", "slots", "metadata", "review", "results"].indexOf(step) ? "active" : ""}><span>{index + 1}</span>{label}</li>)}</ol>
-
-        <div className="create-body strategy-body">
+    <>
+      <DialogBody className="create-body strategy-body">
+        <ol className="create-steps strategy-steps" aria-label="Progress">{["Strategy", "Base date and slots", "Metadata", "Review", "Results"].map((label, index) => <li key={label} aria-current={index === ["strategy", "slots", "metadata", "review", "results"].indexOf(step) ? "step" : undefined} className={index === ["strategy", "slots", "metadata", "review", "results"].indexOf(step) ? "active" : ""}><span>{index + 1}</span>{label}</li>)}</ol>
           {step === "strategy" && <div className="strategy-layout">
             <section><h4>Saved strategies</h4><p className="create-help">Strategies store destination rules only. Content is supplied each time they are used.</p><div className="strategy-list">{strategies.length === 0 && <div className="create-note">No strategies saved yet.</div>}{strategies.map((strategy) => <div className="strategy-list-row" key={strategy.id}><div><strong>{strategy.name}</strong><span>{strategy.rules.length} destination{strategy.rules.length === 1 ? "" : "s"} · {deriveStrategySlots(strategy.rules).length} slot{deriveStrategySlots(strategy.rules).length === 1 ? "" : "s"}</span></div><button type="button" className="btn-primary btn-mini" onClick={() => useStrategy(strategy)}>Use</button><button type="button" className="btn-secondary btn-mini" onClick={() => editStrategy(strategy)}>Edit</button><button type="button" className="btn-danger btn-mini" onClick={() => deleteStrategy(strategy)}>Delete</button></div>)}</div></section>
             <section className="strategy-editor"><h4>{editingId ? "Edit strategy" : "Create strategy"}</h4><label>Name</label><input type="text" value={strategyName} onChange={(event) => setStrategyName(event.target.value)} placeholder="Excel Reel Distribution" />
@@ -343,10 +346,22 @@ export const StrategyWorkflow: React.FC<StrategyWorkflowProps> = ({ posts, onCre
           {step === "review" && <div><h4>Review generated posts</h4><p className="create-help">Nothing is submitted until confirmation.</p>{conflicts.length > 0 && <div className="create-conflicts"><strong>Duplicate conflicts must be resolved</strong>{conflicts.map((conflict) => { const destination = destinations.find((item) => item.key === conflict.destinationKey); return <div key={`${conflict.destinationKey}-${conflict.message}`}>{destination ? `${platformDataMap[destination.platform].name} ${destination.contentType} (${destination.slotName})` : "Destination"}: {conflict.source === "current operation" ? "duplicates another generated post for the same date." : conflict.message}</div>; })}</div>}<div className="strategy-review-grid">{validationRows.map(({ destination, media, validation, action }) => <section className="review-card strategy-review-card" key={destination.key}><div className="destination-card-title"><PlatformIcon platform={destination.platform} iconOnly /><strong>{platformDataMap[destination.platform].name} · {destination.contentType}</strong><span>{destination.slotName}</span></div>{media && <div className="review-media">{media.type === "image" ? <img src={media.url} alt="" /> : <video src={media.url} preload="metadata" />}</div>}<p>{previewText(destination)}</p><dl><div><dt>Date</dt><dd>{destination.date}</dd></div><div><dt>Time</dt><dd>{destination.time}</dd></div><div><dt>Action</dt><dd>{action ? destinationActionLabel(action) : "Invalid schedule"}</dd></div><div><dt>Validation</dt><dd>{validation.errors.length ? "Error" : "Ready"}</dd></div></dl>{validation.errors.length > 0 && <ul className="create-errors">{validation.errors.map((error) => <li key={error}>{error}</li>)}</ul>}</section>)}</div></div>}
 
           {step === "results" && <div><h4>{processing ? "Processing destinations" : "Strategy complete"}</h4><div className="result-summary"><strong>Successful: {successful}</strong><strong>Failed: {failed}</strong></div><div className="create-results">{results.map((result) => { const destination = destinations.find((item) => item.key === result.destinationKey)!; return <div className={`create-result ${result.state}`} key={result.destinationKey}><PlatformIcon platform={destination.platform} iconOnly /><div><strong>{platformDataMap[destination.platform].name} · {destination.contentType}</strong><span>{result.message}</span>{result.error && <small>{result.error}</small>}{result.postId && <small>Planner post: {result.postId}</small>}</div><span className="result-state">{result.state === "processing" ? "…" : result.state === "success" ? "✓" : result.state === "failed" ? "!" : "·"}</span></div>; })}</div></div>}
-        </div>
+      </DialogBody>
 
-        <footer className="panel-actions create-actions"><div>{step === "slots" && <button type="button" className="btn-secondary" onClick={() => setStep("strategy")}>Back</button>}{step === "metadata" && <button type="button" className="btn-secondary" onClick={() => setStep("slots")}>Back</button>}{step === "review" && <button type="button" className="btn-secondary" onClick={() => setStep("metadata")}>Edit metadata</button>}</div><div className="right">{step !== "results" && <button type="button" className="btn-secondary" onClick={onClose} disabled={processing}>Cancel</button>}{step === "slots" && <button type="button" className="btn-primary" onClick={generateDestinations}>Next</button>}{step === "metadata" && <button type="button" className="btn-primary" onClick={() => setStep("review")}>Review</button>}{step === "review" && <button type="button" className="btn-primary" disabled={hasReviewErrors} onClick={processDestinations}>Confirm and process</button>}{step === "results" && !processing && <button type="button" className="btn-primary" onClick={onClose}>Done</button>}</div></footer>
-      </section>
-    </div>
+      <DialogFooter className="justify-between">
+        <div>
+          {step === "slots" && <Button type="button" variant="ghost" onClick={() => setStep("strategy")}>Back</Button>}
+          {step === "metadata" && <Button type="button" variant="ghost" onClick={() => setStep("slots")}>Back</Button>}
+          {step === "review" && <Button type="button" variant="ghost" onClick={() => setStep("metadata")}>Edit metadata</Button>}
+        </div>
+        <div className="flex gap-2">
+          {step !== "results" && <Button type="button" variant="secondary" onClick={requestClose} disabled={processing}>Cancel</Button>}
+          {step === "slots" && <Button type="button" onClick={generateDestinations}>Next</Button>}
+          {step === "metadata" && <Button type="button" onClick={() => setStep("review")}>Review</Button>}
+          {step === "review" && <Button type="button" className="launch-dip" disabled={hasReviewErrors} onClick={processDestinations}>Schedule {destinations.length} {destinations.length === 1 ? "post" : "posts"}</Button>}
+          {step === "results" && <Button type="button" onClick={requestClose} loading={processing}>Done</Button>}
+        </div>
+      </DialogFooter>
+    </>
   );
 };
