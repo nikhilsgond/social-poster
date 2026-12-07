@@ -128,7 +128,7 @@ export class FacebookGraphClient {
       const data = await this.request(`${this.config.pageId}/photos`, params);
       return {
         success: true,
-        platformPostId: data.id ?? null,
+        platformPostId: data.post_id || data.id || null,
         socialUrl: data.id ? `https://www.facebook.com/${this.config.pageId}/photos/${data.id.split("_")[1] || data.id}` : null,
         error: null,
       };

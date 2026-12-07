@@ -41,6 +41,20 @@ test("Facebook has exactly four canonical types; Video, Stories and unknown type
   assert.ok(validatePlatformPostCapability(post("Image", { mediaUrl: "https://cdn.example/a.jpg", mediaUrls: [] })).errors.length);
 });
 
+test("scheduled photos prefer the Page post ID and fall back to the photo ID", async (t) => {
+  let response: { id: string; post_id?: string } = { id: "456", post_id: "123_789" };
+  const calls = mockApi(t, () => response);
+  const scheduledAt = 4070952600;
+  const result = await client().publishImage("https://cdn.example/a.jpg", "Caption", scheduledAt);
+  assert.equal(result.platformPostId, "123_789");
+  assert.equal(result.socialUrl, "https://www.facebook.com/page/photos/456");
+  assert.equal(calls[1].url.searchParams.get("scheduled_publish_time"), String(scheduledAt));
+
+  response = { id: "456" };
+  const fallback = await client().publishImage("https://cdn.example/a.jpg", "Caption", scheduledAt);
+  assert.equal(fallback.platformPostId, "456");
+});
+
 test("multi-photo publisher uploads unpublished photos in order and creates one captioned feed post", async (t) => {
   const calls = mockApi(t);
   const result = await client().publishMultipleImages(["https://cdn.example/b.jpg", "https://cdn.example/a.jpg"], "Caption");

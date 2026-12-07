@@ -172,6 +172,7 @@ export class FacebookMetricsProvider implements MetricProvider {
       params.set("until", String(Math.floor(Date.parse(scope.endTimeExclusive) / 1000)));
     }
     let nextUrl: string | undefined = `${FB_BASE_URL}/${encodeURIComponent(this.pageId)}/posts?${params.toString()}`;
+    const pageIdPrefix = `${this.pageId}_`;
     const posts: DiscoveryResult["posts"] = [];
     try {
       while (nextUrl) {
@@ -193,9 +194,13 @@ export class FacebookMetricsProvider implements MetricProvider {
           if (!item.id || !item.created_time) continue;
           if (isOlderThanScope(item.created_time, scope)) reachedOlder = true;
           if (!inScope(item.created_time, scope)) continue;
+          const platformPostId = String(item.id);
+          // Native publishing can store the bare object ID before the Page post is visible.
+          const objectId = platformPostId.startsWith(pageIdPrefix) ? platformPostId.slice(pageIdPrefix.length) : "";
           pagePosts.push({
             platform: "fb",
-            platformPostId: String(item.id),
+            platformPostId,
+            legacyPlatformPostId: /^\d+$/.test(objectId) ? objectId : undefined,
             publishedAt: new Date(item.created_time).toISOString(),
             contentType: classifyFacebookContentType(item),
             content: item.message || undefined,

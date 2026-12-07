@@ -224,11 +224,20 @@ export class SyncMetricsService {
           if (!discovered.length) return;
 
           result.discovered += discovered.length;
-          const existing = await loadExisting(platform, discovered.map((post) => post.platformPostId));
-          result.existing += existing.size;
+          const lookupIds = new Set(discovered.map((post) => post.platformPostId));
+          for (const { legacyPlatformPostId } of discovered) {
+            if (legacyPlatformPostId) lookupIds.add(legacyPlatformPostId);
+          }
+          const matched = await loadExisting(platform, [...lookupIds]);
+          const existing = new Map<string, Post>();
 
           for (const item of discovered) {
-            if (existing.has(item.platformPostId)) {
+            const exact = matched.get(item.platformPostId);
+            const legacy = item.legacyPlatformPostId ? matched.get(item.legacyPlatformPostId) : undefined;
+            const post = exact ?? legacy;
+            if (post) {
+              existing.set(item.platformPostId, post);
+              result.existing++;
               if (platform === "ig") logInstagramReconciliation("Instagram discovery matched existing row", { platformPostId: item.platformPostId });
               continue;
             }
@@ -272,6 +281,17 @@ export class SyncMetricsService {
               if (platform === "ig") logInstagramReconciliation("Instagram discovered post skipped", { platformPostId: item.platformPostId, reason: "no reconciled database row" });
               continue;
             }
+            const updateRow = metadataRow(item, scope.timeZone);
+            if (platform === "fb" && (post.status === "scheduled" || post.platformPostId !== item.platformPostId)) {
+              // Discovery confirms publication even if Facebook Insights is unavailable.
+              const { error } = await supabaseServer.from("posts").update(updateRow).eq("id", post.id);
+              if (error) {
+                logError("Facebook publication reconciliation failed", { postId: post.id, error: error.message });
+                result.failed++;
+                result.errors.push("A published Facebook post could not be reconciled.");
+                continue;
+              }
+            }
             if (stopForPlatformFailure) {
               result.failed++;
               continue;
@@ -279,7 +299,7 @@ export class SyncMetricsService {
 
             let latestMetrics = item.metrics || {};
             if (!item.metricsComplete) {
-              const fetched = await provider.fetchMetrics(post, item.metrics);
+              const fetched = await provider.fetchMetrics({ ...post, platformPostId: item.platformPostId }, item.metrics);
               if (!fetched.success) {
                 if (platform === "ig") logInstagramReconciliation("Instagram discovered post metrics skipped", { platformPostId: item.platformPostId, postId: post.id, reason: fetched.error || "provider metrics fetch failed" });
                 result.failed++;
@@ -302,7 +322,6 @@ export class SyncMetricsService {
               },
             };
 
-            const updateRow = metadataRow(item, scope.timeZone);
             updateRow.views = effective.views;
             updateRow.likes = effective.likes;
             updateRow.comments = effective.comments;

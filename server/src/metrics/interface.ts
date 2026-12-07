@@ -24,6 +24,8 @@ export interface MetricsSyncScope {
 export interface DiscoveredPost {
   platform: MetricsSyncPlatform;
   platformPostId: string;
+  /** ID previously stored by the publisher for the same platform post. */
+  legacyPlatformPostId?: string;
   publishedAt: string;
   contentType: string;
   title?: string;
