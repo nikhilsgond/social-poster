@@ -123,7 +123,7 @@ export function Analysis({ posts }: { posts: Post[] }) {
       </>}
     </div>
     <p className="mb-4 text-xs leading-relaxed text-subtle">{summary.count} published posts · {timeZone} · Averages exclude unavailable metrics. N/A means unavailable or an undefined calculation; reported zero remains 0.{summary.partial && " Engagement includes available metrics only; missing metrics are not counted as zero."}</p>
-    <div className="stagger mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">{cards.map(([label, value, note]) => <Card className="p-4" key={label}><p className="truncate text-xs font-semibold text-muted-foreground">{label}</p><p className="mt-1 truncate text-xl font-extrabold tabular-nums tracking-tight">{value}</p><TruncatedText text={note} className="mt-0.5 text-2xs text-subtle" /></Card>)}</div>
+    <div className="stagger mb-4 grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4">{cards.map(([label, value, note]) => <Card className="p-4" key={label}><p className="truncate text-xs font-semibold text-muted-foreground">{label}</p><p className="mt-1 truncate text-xl font-extrabold tabular-nums tracking-tight">{value}</p><TruncatedText text={note} className="mt-0.5 text-2xs text-subtle" /></Card>)}</div>
     {!pool.length && <EmptyState className="mb-4" icon={BarChart3} title="No published posts here" description="Try another platform, type or date range." />}
     <div className="analysis-charts">
       <Chart title="Views over time" subtitle={`Current views of posts published each ${trends.grouping}; not views gained.`} points={trends.views} line dates />

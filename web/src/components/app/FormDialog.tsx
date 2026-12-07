@@ -42,6 +42,8 @@ export function FormDialog({ open, onClose, dirty = false, isDirty, busy = false
           className={cn(className)}
           aria-describedby={rest["aria-describedby"]}
           showClose={!busy}
+          // Focus the dialog itself, not the first field: no surprise keyboard on phones, and screen readers read the title first.
+          onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}
           onInteractOutside={(event) => { const changed = hasChanges(); if (busy || changed) event.preventDefault(); if (!busy && changed) setConfirming(true); }}
         >
           {children}
