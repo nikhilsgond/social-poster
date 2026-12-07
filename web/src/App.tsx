@@ -3,7 +3,6 @@
 // Posts live in PostContext; this file owns view/filter/overlay state only.
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PostProvider, usePostContext } from "./context/PostContext";
 import { useToast, ToastProvider } from "./components/common/Toast";
 import { platformDataMap } from "./components/common/PlatformIcon";
@@ -17,7 +16,6 @@ import { EditPostDialog } from "./components/Post/EditPostDialog";
 import { ExportDialog, type ExportRequest } from "./components/Export/ExportDialog";
 import { ReuseSchedulerModal } from "./components/ReuseScheduler/ReuseSchedulerModal";
 import { AppHeader } from "./components/app/AppHeader";
-import { PageHeader } from "./components/app/PageHeader";
 import { Button } from "./components/ui/button";
 import { TooltipProvider } from "./components/ui/tooltip";
 import type { Platform, Post } from "./types/post";
@@ -337,7 +335,6 @@ function AppContent() {
   }, [overlay, view, navMonth, goToday, openCreate]);
 
   const editPost = editPostId ? allPosts.find((post) => post.id === editPostId) ?? null : null;
-  const monthLabel = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(new Date(currentMonth.year, currentMonth.month, 1));
 
   return (
     <div className={`app${printExport ? " export-printing" : ""}`}>
@@ -366,18 +363,13 @@ function AppContent() {
           </div>
 
           {view === "calendar" && !loading && (
-            <>
-              <PageHeader
-                title={monthLabel}
-                actions={<>
-                  <Button variant="secondary" size="icon" aria-label="Previous month" onClick={() => navMonth(-1)}><ChevronLeft aria-hidden="true" /></Button>
-                  <Button variant="secondary" onClick={goToday}>Today</Button>
-                  <Button variant="secondary" size="icon" aria-label="Next month" onClick={() => navMonth(1)}><ChevronRight aria-hidden="true" /></Button>
-                </>}
-              />
               <Calendar
                 year={currentMonth.year}
                 month={currentMonth.month}
+                onPrevMonth={() => navMonth(-1)}
+                onNextMonth={() => navMonth(1)}
+                onToday={goToday}
+                onOpenPost={openEdit}
                 onAddPost={(preset) => openCreate("single", { date: preset?.date, platform: preset?.platform })}
                 onJumpToTable={jumpToTable}
                 posts={posts}
@@ -385,7 +377,6 @@ function AppContent() {
                 onSync={handleSync}
                 monthSync={monthSync}
               />
-            </>
           )}
 
           {view === "tables" && !loading && (

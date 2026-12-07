@@ -29,7 +29,7 @@ export function AppHeader({ view, onNavigate, onCreate, onImport, onExport, onRe
   return (
     <header className="sticky top-0 z-header border-b border-border bg-panel/95 backdrop-blur supports-[backdrop-filter]:bg-panel/80">
       <div className="mx-auto flex max-w-[var(--page-max)] flex-wrap items-center gap-x-4 gap-y-2 px-[var(--page-gutter)] py-3">
-        <a href="?view=calendar" onClick={(event) => { event.preventDefault(); onNavigate("calendar"); }} className="mr-auto shrink-0 text-lg font-extrabold tracking-tight md:mr-2">
+        <a href="?view=calendar" onClick={(event) => { event.preventDefault(); onNavigate("calendar"); }} className="mr-auto min-w-0 truncate text-lg font-extrabold tracking-tight md:mr-2">
           Social Planner
         </a>
 
@@ -42,7 +42,7 @@ export function AppHeader({ view, onNavigate, onCreate, onImport, onExport, onRe
                   aria-current={view === item ? "page" : undefined}
                   onClick={(event) => { event.preventDefault(); onNavigate(item); }}
                   className={cn(
-                    "nav-link flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-semibold text-muted-foreground transition-[background-color,color,transform] duration-micro ease-out active:scale-[.96] pointer-coarse:h-10",
+                    "nav-link flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-md px-2 text-xs min-[380px]:px-3 min-[380px]:text-sm font-semibold text-muted-foreground transition-[background-color,color,transform] duration-micro ease-out active:scale-[.96] pointer-coarse:h-10",
                     "hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring outline-none",
                     view === item && "bg-primary text-primary-foreground hover:text-primary-foreground",
                   )}
@@ -79,7 +79,7 @@ export function AppHeader({ view, onNavigate, onCreate, onImport, onExport, onRe
           </DropdownMenu>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button onClick={onCreate} className="launch-dip"><Plus aria-hidden="true" />Create post</Button>
+              <Button onClick={onCreate} className="launch-dip" aria-label="Create post"><Plus aria-hidden="true" /><span className="max-[379px]:hidden">Create post</span></Button>
             </TooltipTrigger>
             <TooltipContent>New post <kbd className="ml-1 font-semibold">N</kbd></TooltipContent>
           </Tooltip>

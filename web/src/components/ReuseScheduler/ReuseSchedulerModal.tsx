@@ -243,7 +243,7 @@ const ReuseForm: React.FC<{ sourcePost: Post | null; onClose: () => void; onDirt
                           <div className="reuse-span-2">
                             <label>Platform</label>
                             <div className="platform-picker">
-                              {SUPPORTED_PLATFORMS.map((platform) => <button key={platform} type="button" className={`platform-pick-btn${draft.platform === platform ? " active" : ""}`} onClick={() => changePlatform(draft, platform)}><PlatformIcon platform={platform} iconOnly /> {platformDataMap[platform].name}</button>)}
+                              {SUPPORTED_PLATFORMS.map((platform) => <button key={platform} type="button" className={`platform-pick-btn${draft.platform === platform ? " active" : ""}`} onClick={() => changePlatform(draft, platform)}><PlatformIcon platform={platform} /> {platformDataMap[platform].name}</button>)}
                             </div>
                           </div>
                           {fields.map((field) => (
@@ -284,7 +284,7 @@ const ReuseForm: React.FC<{ sourcePost: Post | null; onClose: () => void; onDirt
             <div className="reuse-preview-list">
               {previewRows.map((draft) => (
                 <div className="reuse-preview" key={draft.key}>
-                  <PlatformIcon platform={draft.platform} iconOnly />
+                  <PlatformIcon platform={draft.platform} />
                   <div><strong>{platformDataMap[draft.platform].name} · {draft.contentType}</strong><span>{draft.date} at {draft.time}</span><p>{draft.text}</p>{draft.mediaUrl && <small>Uses source media URL</small>}</div>
                   <button type="button" className="btn-secondary btn-mini" onClick={() => setStep("edit")}>Edit</button>
                 </div>

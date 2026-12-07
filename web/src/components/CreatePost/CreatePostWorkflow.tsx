@@ -375,7 +375,7 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
                     <button type="button" key={option.key} className={selected ? "selected" : ""} onClick={() => {
                       setSelectedKeys((current) => selected ? current.filter((key) => key !== option.key) : [...current, option.key]);
                     }}>
-                      <PlatformIcon platform={option.platform} iconOnly />
+                      <PlatformIcon platform={option.platform} />
                       <span><strong>{platformDataMap[option.platform].name}</strong><small>{option.contentType}</small></span>
                       <span className="destination-check">{selected ? "✓" : "+"}</span>
                     </button>
@@ -400,7 +400,7 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
                   });
                   return (
                     <section className="destination-card" key={destination.key}>
-                      <div className="destination-card-title"><PlatformIcon platform={destination.platform} iconOnly /><strong>{capability.name} · {destination.contentType}</strong></div>
+                      <div className="destination-card-title"><PlatformIcon platform={destination.platform} /><strong>{capability.name} · {destination.contentType}</strong></div>
                       {capability.fields.title !== "unsupported" && (
                         <><label>Title{capability.fields.title === "required" ? " *" : ""}</label><input type="text" value={destination.title} onChange={(event) => updateDestination(destination.key, { title: event.target.value })} /></>
                       )}
@@ -491,7 +491,7 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
                   const action = validation.scheduledAt ? destinationAction(destination, validation.scheduledAt) : "planner-scheduled";
                   return (
                     <section className="review-card" key={destination.key}>
-                      <div className="destination-card-title"><PlatformIcon platform={destination.platform} iconOnly /><strong>{platformDataMap[destination.platform].name} · {destination.contentType}</strong></div>
+                      <div className="destination-card-title"><PlatformIcon platform={destination.platform} /><strong>{platformDataMap[destination.platform].name} · {destination.contentType}</strong></div>
                       {activeMedia && <div className="review-media">{activeMedia.items
                         ? activeMedia.items.map((image, index) => <img key={`${index}-${image.url}`} src={image.url} alt={`Image ${index + 1}`} />)
                         : activeMedia.type === "image" ? <img src={activeMedia.url} alt="" /> : <video src={activeMedia.url} preload="metadata" />}</div>}
@@ -516,7 +516,7 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
                   const destination = destinations.find((item) => item.key === result.destinationKey)!;
                   return (
                     <div className={`create-result ${result.state}`} key={result.destinationKey}>
-                      <PlatformIcon platform={destination.platform} iconOnly />
+                      <PlatformIcon platform={destination.platform} />
                       <div><strong>{platformDataMap[destination.platform].name} · {destination.contentType}</strong><span>{result.message}</span>{result.error && <small>{result.error}</small>}{result.postId && <small>Planner post: {result.postId}</small>}</div>
                       <span className="result-state">{result.state === "processing" ? "…" : result.state === "success" ? "✓" : result.state === "failed" ? "!" : "·"}</span>
                     </div>

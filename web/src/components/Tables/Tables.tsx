@@ -245,7 +245,7 @@ export const Tables: React.FC<TablesProps> = ({
         <tr key={p.id} id={`table-row-${p.id}`} data-post-row={p.id} tabIndex={-1}
             className={`${selected ? "selected-row " : ""}${focusPostId === p.id ? "row-highlight" : ""}`.trim()} onClick={rowOnClick}>
           {checkbox}
-          <td className="table-cell-platform">{<PlatformIcon platform={p.platform} iconOnly />}{escapeHtml(platformDataMap[p.platform].name)}</td>
+          <td className="table-cell-platform">{<PlatformIcon platform={p.platform} />}{escapeHtml(platformDataMap[p.platform].name)}</td>
           <td className="num table-cell-date">{prettyDateShort(p.date)}</td>
           <td className="num table-cell-time">{escapeHtml(p.time || "\u2014")}</td>
           <td className="table-cell-status"><span className={`status-badge ${getStatusClass(p.status)}`}>{getStatusLabel(p.status)}</span></td>
@@ -296,7 +296,7 @@ export const Tables: React.FC<TablesProps> = ({
       <div className="table-toolbar">
         <div>
           <h2 className="table-title" style={{ margin: 0, fontSize: "1.35rem", letterSpacing: "-0.02em" }}>
-            {!isAllView && <PlatformIcon platform={currentTab} iconOnly />}{title}
+            {!isAllView && <PlatformIcon platform={currentTab} />}{title}
           </h2>
           <div style={{ color: "var(--muted)", fontSize: ".76rem", marginTop: 3 }}>
             {totalFiltered} matching post{totalFiltered !== 1 ? "s" : ""} \u00b7 Click any row to view details, Edit to modify
@@ -306,7 +306,7 @@ export const Tables: React.FC<TablesProps> = ({
           <button type="button" className={`table-tab ${isAllView ? " active" : ""}`} data-action="table-tab" data-platform="all" onClick={() => onTabChange("all")}>All Platforms</button>
           {PLATFORMS.map((p) => (
             <button key={p} type="button" className={`table-tab ${currentTab === p ? " active" : ""}`} data-action="table-tab" data-platform={p} onClick={() => onTabChange(p)}>
-              <PlatformIcon platform={p} iconOnly /> {platformDataMap[p].name}
+              <PlatformIcon platform={p} /> {platformDataMap[p].name}
             </button>
           ))}
         </div>
