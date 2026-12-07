@@ -6,3 +6,16 @@ dist/
 .DS_Store
 **/tsconfig.tsbuildinfo
 output/
+# Claude Code: skills, hooks, local settings (local only)
+.claude/
+
+# Skill runtime artifacts
+__pycache__/
+*.pyc
+skills-lock.json.lock*
+.caveman-active
+.caveman-sessions/
+.caveman-history.jsonl
+
+# Graphify generated knowledge graph (rebuild with: graphify update .)
+graphify-out/
