@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { hasCloudinaryConfig, isImageFile, isVideoFile, uploadMediaFile, validateMediaFile } from "../../lib/cloudinary";
 import { useToast } from "../common/Toast";
-import "./MediaUpload.css";
+import { CheckCircle2, CircleDashed, Copy, Download, ImagePlus, Loader2, RotateCcw, UploadCloud, X, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { PageHeader } from "@/components/app/PageHeader";
+import { TruncatedText } from "@/components/app/TruncatedText";
+import { cn } from "@/lib/utils";
 
 const MAX_MEDIA = 50;
 const CONCURRENCY = 4;
@@ -179,51 +185,70 @@ export function MediaUpload() {
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
-  return <section className="media-upload" aria-label="Media Upload">
-    <div className="media-heading"><div><h2>Media Upload</h2><p>Upload images and videos to Cloudinary and export their filename-to-URL mapping.</p></div>
-      <button type="button" className="btn-secondary" disabled={running || !images.length} onClick={resetBatch}>New Batch</button>
-    </div>
-    <p className="media-help">This batch stays in this tab while you switch sections. Download JSON before refreshing or closing the tab.</p>
-    {!configured && <p className="media-error" role="alert">Cloudinary is not configured. Set the existing VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET to enable uploads.</p>}
-    <div className={`media-drop${dragging ? " is-dragging" : ""}`} onDragEnter={(event) => {
-      event.preventDefault(); dragDepth.current++; if (!runningRef.current) setDragging(true);
-    }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = running ? "none" : "copy"; }}
+  const fileSize = (bytes: number) => bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  const STATUS_LABEL: Record<Status, string> = { Ready: "Ready", Uploading: "Uploading", Uploaded: "Uploaded", Failed: "Failed" };
+
+  return <section aria-labelledby="media-title">
+    <PageHeader
+      title={<span id="media-title">Media</span>}
+      description="Upload images and videos to Cloudinary, then copy their URLs or download the list as JSON."
+      actions={images.length > 0 && <Button variant="secondary" disabled={running} onClick={resetBatch}><RotateCcw aria-hidden="true" />New batch</Button>}
+    />
+    {!configured && <p role="alert" className="mb-4 rounded-lg border border-[var(--status-failed-border)] bg-destructive-surface p-3 text-sm text-destructive">Cloudinary is not configured. Set VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET to enable uploads.</p>}
+    <div
+      className={cn("mb-4 flex flex-col items-center gap-3 rounded-lg border border-dashed border-border bg-panel px-4 py-10 text-center transition-[border-color,background-color,transform] duration-standard ease-out", dragging && "scale-[1.01] border-foreground bg-panel-alt")}
+      onDragEnter={(event) => { event.preventDefault(); dragDepth.current++; if (!runningRef.current) setDragging(true); }}
+      onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = running ? "none" : "copy"; }}
       onDragLeave={(event) => { event.preventDefault(); dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false); }}
-      onDrop={(event) => { event.preventDefault(); dragDepth.current = 0; setDragging(false); addFiles(Array.from(event.dataTransfer.files)); }}>
-      <strong>Drag and drop media here</strong><span>Images: JPEG, PNG, WebP, GIF, BMP · Videos: MP4, WebM, MOV, AVI · Up to 50 media files · 100 MiB per file</span>
-      <button type="button" className="btn-secondary" disabled={running || images.length >= MAX_MEDIA} onClick={() => picker.current?.click()}>Select Media</button>
-      <input ref={picker} type="file" multiple accept="image/*,video/*" hidden disabled={running} onChange={(event) => {
-        addFiles(Array.from(event.target.files || [])); event.target.value = "";
-      }} />
+      onDrop={(event) => { event.preventDefault(); dragDepth.current = 0; setDragging(false); addFiles(Array.from(event.dataTransfer.files)); }}
+    >
+      <span className="flex size-11 items-center justify-center rounded-full bg-panel-alt text-muted-foreground"><UploadCloud className="size-5" aria-hidden="true" /></span>
+      <div>
+        <p className="text-sm font-bold">Drop images or videos here</p>
+        <p className="mt-1 text-xs text-muted-foreground">JPEG, PNG, WebP, GIF, BMP, MP4, WebM, MOV, AVI · up to {MAX_MEDIA} files · 100 MB each</p>
+      </div>
+      <Button variant="secondary" disabled={running || images.length >= MAX_MEDIA} onClick={() => picker.current?.click()}><ImagePlus aria-hidden="true" />Choose files</Button>
+      <input ref={picker} type="file" multiple accept="image/*,video/*" hidden disabled={running} onChange={(event) => { addFiles(Array.from(event.target.files || [])); event.target.value = ""; }} />
     </div>
-    {messages.length > 0 && <div className="media-validation" role="alert"><strong>Some files were skipped</strong><ul>{messages.map((message, index) => <li key={index}>{message}</li>)}</ul></div>}
-    <div className="media-actions"><h3>Selected Media <span>{images.length} / 50</span></h3>
-      <button type="button" className="btn-secondary" disabled={running || !images.length} onClick={resetBatch}>Clear All</button>
-    </div>
-    {!images.length ? <p className="media-empty">Select media to preview it before uploading.</p> : <ul className="media-selected">{images.map((image) => <li key={image.id}>
-      {isVideoFile(image.file) ? <video src={image.preview} controls preload="metadata" playsInline aria-label={`Video preview of ${image.file.name}`} /> : <img src={image.preview} alt={`Preview of ${image.file.name}`} loading="lazy" />}
-      <div className="media-file"><strong title={image.file.name}>{image.file.name}</strong><span>{isVideoFile(image.file) ? "Video" : "Image"} · {image.file.size < 1024 * 1024 ? `${(image.file.size / 1024).toFixed(1)} KiB` : `${(image.file.size / 1024 / 1024).toFixed(1)} MiB`}</span>
-        {image.error && <small className="media-error">{image.error}</small>}</div>
-      <span className={`media-status is-${image.status.toLowerCase()}`}>{image.status}</span>
-      {image.status === "Ready" && <button type="button" className="btn-secondary btn-mini" disabled={running} aria-label={`Remove ${image.file.name}`} onClick={() => removeImage(image.id)}>Remove</button>}
-    </li>)}</ul>}
-    <div className="media-actions">
-      <button type="button" className="btn-primary" disabled={running || !ready || !configured} onClick={() => void upload("Ready")}>Upload Media{ready > 0 ? ` (${ready})` : ""}</button>
-      <button type="button" className="btn-secondary" disabled={running || !failed || !configured} onClick={() => void upload("Failed")}>Retry Failed{failed > 0 ? ` (${failed})` : ""}</button>
-      <span className="media-help" role="status">{progress.total > 0 ? `${running ? "Uploading" : "Completed"} ${progress.completed} / ${progress.total} · ${media.length} uploaded · ${failed} failed` : "Four media files upload at a time."}</span>
-    </div>
-    {progress.total > 0 && <progress className="media-progress" value={progress.completed} max={progress.total} aria-label="Completed upload attempts" />}
-    {progress.total > 0 && <section className="media-results"><h3>Upload Results</h3><div className="media-table-wrap"><table>
-      <colgroup><col style={{ width: 116 }} /><col style={{ width: "26%" }} /><col style={{ width: 100 }} /><col /><col style={{ width: 110 }} /></colgroup>
-      <thead><tr><th>Preview</th><th>Filename</th><th>Status</th><th>Cloudinary URL</th><th>Copy</th></tr></thead>
-      <tbody>{images.map((image) => <tr key={image.id}><td>{isVideoFile(image.file) ? <video src={image.preview} controls preload="none" playsInline aria-label={`Video preview of ${image.file.name}`} /> : <img src={image.preview} alt="" loading="lazy" />}</td>
-        <td><span className="media-truncate" title={image.file.name}>{image.file.name}</span><span className="media-help">{isVideoFile(image.file) ? "Video" : "Image"}</span></td><td><span className={`media-status is-${image.status.toLowerCase()}`}>{image.status}</span></td>
-        <td>{image.result ? <a className="media-truncate" href={image.result.url} title={image.result.url} target="_blank" rel="noopener noreferrer">{image.result.url}</a> : <span className={image.error ? "media-error" : "media-help"}>{image.error || "—"}</span>}</td>
-        <td><button type="button" className="btn-secondary btn-mini" disabled={!image.result} onClick={() => image.result && void copy(image.result.url)}>Copy URL</button></td></tr>)}</tbody>
-    </table></div></section>}
-    <section className="media-output"><div className="media-actions"><h3>JSON Output <span>{media.length} media file{media.length === 1 ? "" : "s"}</span></h3>
-      <button type="button" className="btn-secondary" disabled={!media.length} onClick={() => void copy(json)}>Copy JSON</button>
-      <button type="button" className="btn-secondary" disabled={!media.length} onClick={downloadJson}>Download JSON</button>
-    </div><pre tabIndex={0} aria-label="Generated media JSON"><code>{json}</code></pre></section>
+    {messages.length > 0 && <div role="alert" className="field-error mb-4 rounded-lg border border-[var(--status-publishing-border)] bg-panel-alt p-3 text-sm"><p className="font-semibold">Some files were skipped</p><ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-muted-foreground [overflow-wrap:anywhere]">{messages.map((message, index) => <li key={index}>{message}</li>)}</ul></div>}
+
+    {images.length > 0 && <>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto text-md font-bold">Selected <span className="text-sm font-normal tabular-nums text-muted-foreground">{images.length}/{MAX_MEDIA}</span></h2>
+        <Button variant="ghost" disabled={running} onClick={resetBatch}>Clear all</Button>
+        {failed > 0 && <Button variant="secondary" disabled={running || !configured} onClick={() => void upload("Failed")}><RotateCcw aria-hidden="true" />Retry {failed} failed</Button>}
+        <Button className="launch-dip" disabled={!ready || !configured} loading={running} onClick={() => void upload("Ready")}><UploadCloud aria-hidden="true" />Upload {ready > 0 ? ready : ""}</Button>
+      </div>
+      {progress.total > 0 && <div className="mb-3 grid gap-1.5"><Progress value={(progress.completed / progress.total) * 100} aria-label="Upload progress" /><p className="text-xs tabular-nums text-muted-foreground" role="status">{running ? "Uploading" : "Finished"} {progress.completed}/{progress.total} · {media.length} uploaded · {failed} failed</p></div>}
+      <ul className="stagger grid gap-2 sm:grid-cols-2">{images.map((image) => {
+        const video = isVideoFile(image.file);
+        const StatusIcon = image.status === "Uploaded" ? CheckCircle2 : image.status === "Failed" ? XCircle : image.status === "Uploading" ? Loader2 : CircleDashed;
+        return <li key={image.id} className={cn("row-enter flex min-w-0 items-center gap-3 rounded-lg border border-border bg-panel p-2.5", image.status === "Failed" && "border-[var(--status-failed-border)]", image.status === "Uploaded" && "success-pulse")}>
+          {video
+            ? <video src={image.preview} preload="metadata" playsInline aria-label={`Preview of ${image.file.name}`} className="h-12 w-16 shrink-0 rounded-md bg-panel-alt object-cover" />
+            : <img src={image.preview} alt="" loading="lazy" className="size-12 shrink-0 rounded-md bg-panel-alt object-cover" />}
+          <div className="min-w-0 flex-1">
+            <TruncatedText text={image.file.name} className="text-sm font-semibold" />
+            <p className="text-xs text-muted-foreground">{video ? "Video" : "Image"} · {fileSize(image.file.size)}</p>
+            {image.error && <p className="text-xs text-destructive [overflow-wrap:anywhere]">{image.error}</p>}
+          </div>
+          <span className={cn("flex shrink-0 items-center gap-1 text-xs font-semibold", image.status === "Uploaded" ? "text-success" : image.status === "Failed" ? "text-destructive" : "text-muted-foreground")}>
+            <StatusIcon className={cn("size-4", image.status === "Uploading" && "animate-spin")} aria-hidden="true" />{STATUS_LABEL[image.status]}
+          </span>
+          {image.status === "Ready" && <Button variant="ghost" size="icon-sm" className="delete-dip" disabled={running} aria-label={`Remove ${image.file.name}`} onClick={() => removeImage(image.id)}><X aria-hidden="true" /></Button>}
+          {image.result && <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`Copy URL of ${image.file.name}`} onClick={() => void copy(image.result!.url)}><Copy aria-hidden="true" /></Button></TooltipTrigger><TooltipContent>Copy URL</TooltipContent></Tooltip>}
+        </li>;
+      })}</ul>
+    </>}
+
+    {media.length > 0 && <section className="mt-6 grid gap-2" aria-labelledby="media-json">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id="media-json" className="mr-auto text-md font-bold">JSON <span className="text-sm font-normal tabular-nums text-muted-foreground">{media.length} {media.length === 1 ? "file" : "files"}</span></h2>
+        <Button variant="secondary" onClick={() => void copy(json)}><Copy aria-hidden="true" />Copy</Button>
+        <Button variant="secondary" onClick={downloadJson}><Download aria-hidden="true" />Download</Button>
+      </div>
+      <pre tabIndex={0} aria-label="Generated media JSON" className="max-h-96 overflow-auto rounded-lg border border-border bg-panel p-4 font-mono text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring"><code>{json}</code></pre>
+      <p className="text-xs text-subtle">This batch lives only in this tab. Download the JSON before you reload or close it.</p>
+    </section>}
   </section>;
 }

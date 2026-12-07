@@ -28,7 +28,7 @@ interface AppHeaderProps {
 export function AppHeader({ view, onNavigate, onCreate, onImport, onExport, onRebuildCache, rebuildingCache, onOpenPalette }: AppHeaderProps) {
   return (
     <header className="sticky top-0 z-header border-b border-border bg-panel/95 backdrop-blur supports-[backdrop-filter]:bg-panel/80">
-      <div className="mx-auto flex max-w-[var(--page-max)] flex-wrap items-center gap-x-4 gap-y-2 px-[var(--page-gutter)] py-3">
+      <div className="mx-auto flex max-w-[calc(var(--page-max)+2*var(--page-gutter))] flex-wrap items-center gap-x-4 gap-y-2 px-[var(--page-gutter)] py-3">
         <a href="?view=calendar" onClick={(event) => { event.preventDefault(); onNavigate("calendar"); }} className="mr-auto min-w-0 truncate text-lg font-extrabold tracking-tight md:mr-2">
           Social Planner
         </a>
