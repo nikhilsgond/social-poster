@@ -39,10 +39,11 @@ interface EditPostDialogProps {
 export function EditPostDialog({ post, open, onClose, onSave, onDelete, onReuse }: EditPostDialogProps) {
   const [dirty, setDirty] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
+  const liveDirty = React.useRef<() => boolean>(() => false);
   if (!post) return null;
   const published = post.status === "published";
   return (
-    <FormDialog open={open} onClose={onClose} dirty={!published && dirty} busy={saving} className="sm:max-w-xl">
+    <FormDialog open={open} onClose={onClose} dirty={!published && dirty} isDirty={() => !published && liveDirty.current()} busy={saving} className="sm:max-w-xl">
       <DialogHeader>
         <DialogTitle className="flex min-w-0 items-center gap-2">
           <PlatformIcon platform={post.platform} />
@@ -55,13 +56,14 @@ export function EditPostDialog({ post, open, onClose, onSave, onDelete, onReuse 
       </DialogHeader>
       {published
         ? <PublishedDetails post={post} onReuse={onReuse} />
-        : <EditForm key={post.id} post={post} onDirtyChange={setDirty} onSavingChange={setSaving} onSave={onSave} onDelete={onDelete} onReuse={onReuse} onClose={onClose} />}
+        : <EditForm key={post.id} post={post} dirtyRef={liveDirty} onDirtyChange={setDirty} onSavingChange={setSaving} onSave={onSave} onDelete={onDelete} onReuse={onReuse} onClose={onClose} />}
     </FormDialog>
   );
 }
 
-function EditForm({ post, onDirtyChange, onSavingChange, onSave, onDelete, onReuse, onClose }: {
+function EditForm({ post, dirtyRef, onDirtyChange, onSavingChange, onSave, onDelete, onReuse, onClose }: {
   post: Post;
+  dirtyRef: React.MutableRefObject<() => boolean>;
   onDirtyChange: (dirty: boolean) => void;
   onSavingChange: (saving: boolean) => void;
   onSave: EditPostDialogProps["onSave"];
@@ -72,6 +74,7 @@ function EditForm({ post, onDirtyChange, onSavingChange, onSave, onDelete, onReu
   const requestClose = useRequestClose();
   const form = useForm<PostFormInput, unknown, PostFormValues>({ resolver: zodResolver(postFormSchema), defaultValues: postToFormValues(post) });
   const { isDirty, isSubmitting } = form.formState;
+  dirtyRef.current = () => form.formState.isDirty || Object.keys(form.formState.dirtyFields).length > 0;
   React.useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange]);
   React.useEffect(() => onSavingChange(isSubmitting), [isSubmitting, onSavingChange]);
   React.useEffect(() => () => { onDirtyChange(false); onSavingChange(false); }, [onDirtyChange, onSavingChange]);

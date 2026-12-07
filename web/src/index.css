@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
 @import "./styles/base.css";
+@import "./styles/motion.css";
 
 /* ========== App Layout ========== */
 .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
@@ -50,8 +51,8 @@ main#mainArea { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; sc
 }
 
 /* ========== Posts table ========== */
-.row-highlight { animation: row-flash 2.2s var(--ease-out); }
-@keyframes row-flash { 0%, 60% { background: var(--accent-surface); box-shadow: inset 3px 0 0 var(--text); } 100% { background: transparent; box-shadow: inset 3px 0 0 transparent; } }
+.row-highlight { animation: row-flash 480ms var(--ease-out) 2 alternate; }
+@keyframes row-flash { from { background-color: transparent; } to { background-color: var(--accent-surface); } }
 
 .export-print-sheet { display: none; }
 
@@ -87,10 +88,6 @@ main#mainArea { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; sc
   .export-print-sheet th { background: #eee; }
 }
 
-/* ========== Reduced Motion ========== */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-}
 
 /* ========== Analytics (SVG charts and dense tables) ========== */
 .analysis-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

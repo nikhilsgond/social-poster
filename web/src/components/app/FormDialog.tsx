@@ -8,6 +8,8 @@ interface FormDialogProps {
   onClose: () => void;
   /** Unsaved input: closing asks "Discard changes?" first. */
   dirty?: boolean;
+  /** Optional live check, read at close time (covers typing then Esc in the same frame). */
+  isDirty?: () => boolean;
   /** Work in flight: closing is blocked. */
   busy?: boolean;
   className?: string;
@@ -24,13 +26,14 @@ export const useRequestClose = () => React.useContext(RequestCloseContext);
  * one close path: busy blocks it, dirty confirms it, clean closes at once.
  * Callers remount the form on open (key) so state resets after close.
  */
-export function FormDialog({ open, onClose, dirty = false, busy = false, className, children, ...rest }: FormDialogProps) {
+export function FormDialog({ open, onClose, dirty = false, isDirty, busy = false, className, children, ...rest }: FormDialogProps) {
   const [confirming, setConfirming] = React.useState(false);
+  const hasChanges = React.useCallback(() => dirty || Boolean(isDirty?.()), [dirty, isDirty]);
   const requestClose = React.useCallback(() => {
     if (busy) return;
-    if (dirty) setConfirming(true);
+    if (hasChanges()) setConfirming(true);
     else onClose();
-  }, [busy, dirty, onClose]);
+  }, [busy, hasChanges, onClose]);
 
   return (
     <RequestCloseContext.Provider value={requestClose}>
@@ -39,7 +42,7 @@ export function FormDialog({ open, onClose, dirty = false, busy = false, classNa
           className={cn(className)}
           aria-describedby={rest["aria-describedby"]}
           showClose={!busy}
-          onInteractOutside={(event) => { if (busy || dirty) event.preventDefault(); if (!busy && dirty) setConfirming(true); }}
+          onInteractOutside={(event) => { const changed = hasChanges(); if (busy || changed) event.preventDefault(); if (!busy && changed) setConfirming(true); }}
         >
           {children}
         </DialogContent>

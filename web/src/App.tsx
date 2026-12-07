@@ -356,11 +356,12 @@ function AppContent() {
           )}
           {loading && <div className="hint-bar">Loading posts…</div>}
 
-          <div hidden={view !== "media-upload"}>
+          <div hidden={view !== "media-upload"} className="view-enter">
             <MediaUpload />
           </div>
 
           {view === "calendar" && !loading && (
+            <div className="view-enter">
               <Calendar
                 year={currentMonth.year}
                 month={currentMonth.month}
@@ -375,10 +376,11 @@ function AppContent() {
                 onSync={handleSync}
                 monthSync={monthSync}
               />
+            </div>
           )}
 
           {view === "tables" && !loading && (
-            <Tables
+            <div className="view-enter"><Tables
               currentTab={tableTab}
               onTabChange={(tab) => { setTableTab(tab); setTablePage(1); }}
               posts={posts}
@@ -406,10 +408,10 @@ function AppContent() {
               currentPage={tablePage}
               onPageChange={setTablePage}
               focusPostId={focusedTablePostId}
-            />
+            /></div>
           )}
 
-          {view === "metrics" && !loading && <Analysis posts={posts} />}
+          {view === "metrics" && !loading && <div className="view-enter"><Analysis posts={posts} /></div>}
         </div>
       </main>
 
