@@ -33,6 +33,7 @@ interface TablesProps {
   onClearFilters: () => void;
   selectedPosts: Record<string, boolean>;
   onToggleSelect: (id: string) => void;
+  onSelectVisible: (ids: string[], selected: boolean) => void;
   posts: Post[];
   pageSize: number;
   currentPage: number;
@@ -134,7 +135,7 @@ export const Tables: React.FC<TablesProps> = ({
   tableSort, onSortChange, tableSortDir, onSortDirChange,
   selectionMode, onEnterDeleteMode, onExitDeleteMode, onDeleteSelected,
   onExport, onEditPost, onViewPost, onDeletePost, onReusePost, onClearFilters,
-  selectedPosts, onToggleSelect, posts, pageSize, currentPage, onPageChange, focusPostId,
+  selectedPosts, onToggleSelect, onSelectVisible, posts, pageSize, currentPage, onPageChange, focusPostId,
 }) => {
   const { showToast } = useToast();
   const isAllView = currentTab === "all";
@@ -206,7 +207,7 @@ export const Tables: React.FC<TablesProps> = ({
     const checkbox = selectionMode
       ? <td style={{ width: 38 }} key={p.id + "_cb"}>
           <input className="select-post" type="checkbox" data-action="select-post" data-id={p.id}
-            checked={selected} readOnly />
+            checked={selected} onChange={() => onToggleSelect(p.id)} aria-label="Select post" />
         </td>
       : null;
 
@@ -232,7 +233,10 @@ export const Tables: React.FC<TablesProps> = ({
     );
 
     const rowOnClick = selectionMode
-      ? undefined
+      ? (e: React.MouseEvent) => {
+          if ((e.target as HTMLElement).closest(".select-post, [data-row-control]")) return;
+          onToggleSelect(p.id);
+        }
       : (e: React.MouseEvent) => {
           const target = e.target as HTMLElement;
           if (target.closest(".select-post") || target.closest("[data-row-control]")) return;
@@ -344,7 +348,7 @@ export const Tables: React.FC<TablesProps> = ({
         <div className="selection-toolbar">
           <span className="selection-count">{selectedCount} selected</span>
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: ".74rem", color: "var(--muted)" }}>
-            <input className="select-post" type="checkbox" data-action="select-all-visible" checked={allSelected} readOnly /> Select all visible
+            <input className="select-post" type="checkbox" data-action="select-all-visible" checked={allSelected} onChange={() => onSelectVisible(paginatedPosts.map((post) => post.id), !allSelected)} /> Select all visible
           </label>
           <button type="button" className="btn-danger" data-action="delete-selected" onClick={onDeleteSelected} disabled={!selectedCount}>Delete selected</button>
           <button type="button" className="btn-secondary" data-action="exit-delete-mode" onClick={onExitDeleteMode}>Cancel</button>

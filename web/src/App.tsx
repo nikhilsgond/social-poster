@@ -406,6 +406,7 @@ function AppContent() {
               onClearFilters={clearFilters}
               selectedPosts={selectedPosts}
               onToggleSelect={(id) => dispatch({ type: "SELECT_TOGGLE", payload: id })}
+              onSelectVisible={(ids, selected) => dispatch({ type: "SET_SELECTED", payload: { ...selectedPosts, ...Object.fromEntries(ids.map((id) => [id, selected])) } })}
               pageSize={tablePageSize}
               currentPage={tablePage}
               onPageChange={setTablePage}
