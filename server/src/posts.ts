@@ -267,6 +267,9 @@ function normalizeRow(row: any): Post {
     metricsUpdatedAt: row.metrics_updated_at ?? null,
     sourceId: row.source_id ?? null,
     permalink: row.permalink ?? null,
+    pollOptions: row.poll_options ?? null,
+    replyToPostId: row.reply_to_post_id ?? null,
+    replyToId: row.reply_to_id ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

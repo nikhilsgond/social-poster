@@ -1,7 +1,7 @@
 // server/src/platforms/publishers/instagram.ts
 // Real Instagram publisher.
 // Uses the Instagram Graph API client to publish image, video, reel,
-// image Story, and video Story posts.
+// image Story, video Story and image Carousel posts.
 // The Instagram client (src/lib/instagram.ts) is completely isolated from the
 // Threads client (src/lib/threads.ts) and Facebook client (src/lib/facebook.ts).
 // Separate host, endpoints, parameters, tokens, and error types.
@@ -89,12 +89,26 @@ export class InstagramPublisher implements PlatformPublisher {
         });
       }
 
+      // Carousel: one item container per image, in order, then the parent.
+      let children: string[] | undefined;
+      if (instagramMediaType === "CAROUSEL") {
+        children = [];
+        for (const imageUrl of post.mediaUrls || []) {
+          const item = await this.client.createCarouselItem(imageUrl);
+          if (!item.success || !item.containerId) {
+            logError("Instagram carousel item creation failed", { postId: post.id, error: item.error });
+            return { success: false, error: item.error || "Carousel item container creation failed" };
+          }
+          children.push(item.containerId);
+        }
+      }
+
       // Step 1: Create media container
       const containerResult = await this.client.createMediaContainer(
         caption,
-        post.mediaUrl ?? undefined,
+        children ? undefined : post.mediaUrl ?? undefined,
         instagramMediaType,
-        undefined,
+        children,
         isVideoStory
       );
 

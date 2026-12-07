@@ -39,4 +39,7 @@ export interface Post {
   createdAt?: string;
   updatedAt?: string;
   carouselChildren?: string[];
+  pollOptions?: string[] | null;
+  replyToPostId?: string | null;
+  replyToId?: string | null;
 }

@@ -25,7 +25,7 @@ export interface ThreadsPublishResult {
   containerNotReady?: boolean;
 }
 
-export type ThreadsMediaType = "TEXT" | "IMAGE" | "VIDEO";
+export type ThreadsMediaType = "TEXT" | "IMAGE" | "VIDEO" | "CAROUSEL";
 
 // ── Threads API Error ──
 
@@ -96,14 +96,17 @@ export class ThreadsGraphClient {
   // ── Create media container ──
   // POST /{userId}/threads with media_type plus text and, for media posts,
   // the public image_url or video_url that Threads fetches directly.
+  // extraParams carries reply_to_id, poll_attachment, is_carousel_item or children.
 
   async createMediaContainer(
     caption: string,
     mediaUrl?: string,
-    contentType: ThreadsMediaType = "TEXT"
+    contentType: ThreadsMediaType = "TEXT",
+    extraParams: Record<string, string> = {}
   ): Promise<ThreadsContainerResult> {
     const params: Record<string, string> = {
       media_type: contentType,
+      ...extraParams,
     };
 
     if (caption) params.text = caption;

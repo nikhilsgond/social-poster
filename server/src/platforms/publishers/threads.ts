@@ -1,6 +1,7 @@
 // server/src/platforms/publishers/threads.ts
 // Real Threads publisher.
-// Uses the Threads Graph API client to publish text, image, and video posts.
+// Uses the Threads Graph API client to publish text, image, video, carousel
+// and poll posts. Any of them can be a reply (reply_to_id).
 // The Threads client (src/lib/threads.ts) is completely isolated from the
 // Facebook and Instagram clients — separate host, endpoints, tokens, and errors.
 // Respects the existing scheduled_at scheduling semantics.
@@ -20,6 +21,22 @@ function mapToThreadsMediaType(contentType: string | undefined): ThreadsMediaTyp
   const capability = getContentTypeCapability("th", contentType);
   if (!capability) throw new Error(`Unsupported Threads content type: ${contentType || "(empty)"}`);
   return capability.backendType as ThreadsMediaType;
+}
+
+const POLL_OPTION_KEYS = ["option_a", "option_b", "option_c", "option_d"] as const;
+
+// A reply targets either a raw Threads media ID or a planner Threads post that
+// must already be published (the due worker publishes earlier posts first).
+async function resolveReplyToId(post: Post): Promise<string | undefined> {
+  if (post.replyToId) return post.replyToId.trim();
+  if (!post.replyToPostId) return undefined;
+  const { getPostById } = await import("../../posts");
+  const parent = await getPostById(post.replyToPostId);
+  if (!parent || parent.platform !== "th") throw new Error("Reply parent Threads post was not found.");
+  if (parent.status !== "published" || !parent.platformPostId) {
+    throw new Error("Reply parent Threads post is not published yet.");
+  }
+  return parent.platformPostId;
 }
 
 export class ThreadsPublisher implements PlatformPublisher {
@@ -51,12 +68,35 @@ export class ThreadsPublisher implements PlatformPublisher {
       // Determine content type — map Social Planner contentType to Threads API media_type
       const threadsMediaType = mapToThreadsMediaType(post.contentType);
       const caption = post.caption || post.content || "";
+      const extraParams: Record<string, string> = {};
+      const replyToId = await resolveReplyToId(post);
+      if (replyToId) extraParams.reply_to_id = replyToId;
+      if (validation.canonicalContentType === "Poll") {
+        extraParams.poll_attachment = JSON.stringify(Object.fromEntries(
+          (post.pollOptions || []).map((option, index) => [POLL_OPTION_KEYS[index], option.trim()]),
+        ));
+      }
+
+      // Carousel: one item container per image, in order, then the parent.
+      if (threadsMediaType === "CAROUSEL") {
+        const children: string[] = [];
+        for (const imageUrl of post.mediaUrls || []) {
+          const item = await this.client.createMediaContainer("", imageUrl, "IMAGE", { is_carousel_item: "true" });
+          if (!item.success || !item.containerId) {
+            logError("Threads carousel item creation failed", { postId: post.id, error: item.error });
+            return { success: false, error: item.error || "Carousel item container creation failed" };
+          }
+          children.push(item.containerId);
+        }
+        extraParams.children = children.join(",");
+      }
 
       // Step 1: Create media container
       const containerResult = await this.client.createMediaContainer(
         caption,
-        post.mediaUrl ?? undefined,
-        threadsMediaType
+        threadsMediaType === "CAROUSEL" ? undefined : post.mediaUrl ?? undefined,
+        threadsMediaType,
+        extraParams
       );
 
       if (!containerResult.success || !containerResult.containerId) {

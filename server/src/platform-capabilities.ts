@@ -8,6 +8,7 @@ export interface ContentTypeCapability {
   mediaType: RequiredMediaType;
   mediaRequired: boolean;
   multipleImages?: boolean;
+  maxItems?: number;
 }
 
 export interface PlatformCapability {
@@ -40,6 +41,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishingPlatform, Platform
       { name: "Reel", backendType: "REELS", mediaType: "video", mediaRequired: true },
       { name: "Story Image", backendType: "STORIES", mediaType: "image", mediaRequired: true },
       { name: "Story Video", backendType: "STORIES", mediaType: "video", mediaRequired: true },
+      { name: "Carousel", backendType: "CAROUSEL", mediaType: "image", mediaRequired: true, multipleImages: true, maxItems: 10 },
     ],
     fields: {
       title: "unsupported", caption: "optional", content: "optional", description: "unsupported",
@@ -60,7 +62,7 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishingPlatform, Platform
       "Media URLs must be publicly accessible to Meta.",
       "Future posts are held by Social Planner and published when due; Instagram native scheduling is not used.",
       "Story Video is limited to 8 MB when Content-Length can be determined.",
-      "Carousel container support is not end-to-end because persisted child container IDs are not loaded into publisher posts.",
+      "Carousel requires 2-10 public image URLs, in display order.",
     ],
   },
   th: {
@@ -69,6 +71,8 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishingPlatform, Platform
       { name: "Text", backendType: "TEXT", mediaType: "none", mediaRequired: false },
       { name: "Image", backendType: "IMAGE", mediaType: "image", mediaRequired: true },
       { name: "Video", backendType: "VIDEO", mediaType: "video", mediaRequired: true },
+      { name: "Carousel", backendType: "CAROUSEL", mediaType: "image", mediaRequired: true, multipleImages: true, maxItems: 20 },
+      { name: "Poll", backendType: "TEXT", mediaType: "none", mediaRequired: false },
     ],
     fields: {
       title: "unsupported", caption: "optional", content: "optional", description: "unsupported",
@@ -82,6 +86,9 @@ export const PLATFORM_CAPABILITIES: Readonly<Record<PublishingPlatform, Platform
     restrictions: [
       "Text posts require content and cannot include media.",
       "Image and Video posts require a publicly accessible media URL; caption/content is optional.",
+      "Carousel requires 2-20 public image URLs, in display order; caption/content is optional.",
+      "Poll requires text and 2-4 options of 1-25 characters; polls cannot include media.",
+      "Any Threads post can be a reply to a planner Threads post or to a Threads media ID.",
       "Future posts are held by Social Planner and published when due; Threads native scheduling is not used.",
     ],
   },
@@ -169,6 +176,9 @@ export interface CapabilityPostInput {
   content?: string | null;
   mediaUrl?: string | null;
   mediaUrls?: unknown;
+  pollOptions?: unknown;
+  replyToId?: string | null;
+  replyToPostId?: string | null;
 }
 
 export function validatePlatformPostCapability(input: CapabilityPostInput): {
@@ -192,11 +202,12 @@ export function validatePlatformPostCapability(input: CapabilityPostInput): {
   if (input.contentType !== type.name) {
     warnings.push(`Legacy contentType "${input.contentType}" is normalized to "${type.name}".`);
   }
-  if (platform === "fb" && type.multipleImages) {
-    if (input.mediaUrl?.trim()) errors.push("Multiple Images uses mediaUrls, not mediaUrl.");
-    if (!Array.isArray(input.mediaUrls)) errors.push("Multiple Images requires a mediaUrls array.");
+  if (type.multipleImages) {
+    if (input.mediaUrl?.trim()) errors.push(`${type.name} uses mediaUrls, not mediaUrl.`);
+    if (!Array.isArray(input.mediaUrls)) errors.push(`${type.name} requires a mediaUrls array.`);
     else {
-      if (input.mediaUrls.length < 2) errors.push("Multiple Images requires at least 2 image URLs.");
+      if (input.mediaUrls.length < 2) errors.push(`${type.name} requires at least 2 image URLs.`);
+      if (type.maxItems && input.mediaUrls.length > type.maxItems) errors.push(`${type.name} allows at most ${type.maxItems} images.`);
       input.mediaUrls.forEach((value, index) => {
         try {
           if (typeof value !== "string" || !value.trim()) throw new Error();
@@ -205,7 +216,7 @@ export function validatePlatformPostCapability(input: CapabilityPostInput): {
         } catch { errors.push(`mediaUrls[${index}] must be a valid HTTP/HTTPS URL.`); }
       });
     }
-  } else if (platform === "fb" && input.mediaUrls != null) {
+  } else if (input.mediaUrls != null) {
     errors.push(`${type.name} does not support mediaUrls; use mediaUrl for single media.`);
   }
   if (type.mediaRequired && !type.multipleImages && !input.mediaUrl?.trim()) {
@@ -214,8 +225,23 @@ export function validatePlatformPostCapability(input: CapabilityPostInput): {
   if (type.mediaType === "none" && input.mediaUrl?.trim()) {
     errors.push(`${type.name} does not support media with the current publisher.`);
   }
-  if (platform === "th" && type.name === "Text" && !input.content?.trim() && !input.caption?.trim()) {
-    errors.push("Threads Text requires content.");
+  if (platform === "th" && (type.name === "Text" || type.name === "Poll") && !input.content?.trim() && !input.caption?.trim()) {
+    errors.push(`Threads ${type.name} requires content.`);
+  }
+  const hasPollOptions = Array.isArray(input.pollOptions) && input.pollOptions.length > 0;
+  if (platform === "th" && type.name === "Poll") {
+    const options = Array.isArray(input.pollOptions) ? input.pollOptions : [];
+    if (options.length < 2 || options.length > 4) errors.push("Threads Poll requires 2-4 options.");
+    if (options.some((option) => typeof option !== "string" || !option.trim() || option.trim().length > 25)) {
+      errors.push("Each poll option must be 1-25 characters.");
+    }
+  } else if (hasPollOptions) {
+    errors.push(`${type.name} does not support poll options.`);
+  }
+  if (input.replyToId || input.replyToPostId) {
+    if (platform !== "th") errors.push("Scheduled replies are supported only on Threads.");
+    if (input.replyToId && input.replyToPostId) errors.push("Choose one reply target: a planner post or a Threads post ID.");
+    if (input.replyToId && !/^\d+$/.test(input.replyToId.trim())) errors.push("Threads reply target must be a numeric Threads media ID.");
   }
   if (platform === "fb" && type.name === "Text" && !input.content?.trim()) {
     errors.push("Facebook Text requires content.");

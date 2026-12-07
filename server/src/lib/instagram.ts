@@ -210,7 +210,7 @@ export class InstagramGraphClient {
       };
 
       // Carousel: use children parameter with comma-separated child container IDs
-      if (mediaType === "CAROUSEL_ALBUM" && children && children.length > 0) {
+      if (mediaType === "CAROUSEL" && children && children.length > 0) {
         params.children = children.join(",");
       } else if (mediaUrl) {
         // IMAGE and non-video Stories use image_url; VIDEO, REELS, and video Stories use video_url
@@ -246,6 +246,21 @@ export class InstagramGraphClient {
         success: false,
         error: err.message || "Instagram container creation failed",
       };
+    }
+  }
+
+  // ── Create carousel item container ──
+  // POST /{userId}/media with image_url and is_carousel_item=true.
+
+  async createCarouselItem(imageUrl: string): Promise<InstagramContainerResult> {
+    try {
+      const data = await this.request(`${this.config.userId}/media`, {
+        image_url: imageUrl,
+        is_carousel_item: "true",
+      });
+      return { success: true, containerId: data.id ?? null, error: null };
+    } catch (err: any) {
+      return { success: false, error: err.message || "Instagram carousel item creation failed" };
     }
   }
 
