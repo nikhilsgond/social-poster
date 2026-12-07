@@ -18,7 +18,7 @@ export function FormField({ label, error, hint, required, className, children }:
   const id = React.useId();
   const messageId = `${id}-message`;
   return (
-    <div className={cn("grid min-w-0 gap-1.5", className)}>
+    <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
       <Label htmlFor={id} className={error ? "text-destructive" : undefined}>
         {label}{required && <span aria-hidden="true" className="text-subtle">*</span>}
       </Label>

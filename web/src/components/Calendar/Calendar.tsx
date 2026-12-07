@@ -83,7 +83,7 @@ function PostRow({ post, onOpen, onDragStart }: { post: Post; onOpen: () => void
       draggable={Boolean(onDragStart)}
       onDragStart={onDragStart}
       onClick={onOpen}
-      className="list-item flex w-full min-w-0 items-start gap-3 rounded-md bg-transparent p-2 text-left outline-none transition-colors duration-micro hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&[draggable=true]]:cursor-grab"
+      className="row-enter flex w-full min-w-0 items-start gap-3 rounded-md bg-transparent p-2 text-left outline-none transition-colors duration-micro hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&[draggable=true]]:cursor-grab"
     >
       {canShowThumbnail(post) && !thumbFailed
         ? <img src={post.mediaUrl || undefined} alt="" loading="lazy" onError={() => setThumbFailed(true)} className="size-10 shrink-0 rounded-md border border-border object-cover" />

@@ -35,6 +35,20 @@ import { DialogBody, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useRequestClose } from "@/components/app/FormDialog";
 import { showToast } from "@/components/common/Toast";
+import { Check, ImagePlus, Link2, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { FormField } from "@/components/app/FormField";
+import { DatePicker } from "@/components/app/DatePicker";
+import { TruncatedText } from "@/components/app/TruncatedText";
+import { StepIndicator } from "./StepIndicator";
+import { ProcessResults } from "./ProcessResults";
+import { formatDate, formatTime } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 
 interface StrategyWorkflowProps {
   posts: Post[];
@@ -325,27 +339,132 @@ export const StrategyWorkflow: React.FC<StrategyWorkflowProps> = ({ posts, onCre
   const dirty = (step !== "strategy" && step !== "results") || (step === "strategy" && Boolean(strategyName.trim()));
   React.useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
-  const successful = results.filter((result) => result.state === "success").length;
-  const failed = results.filter((result) => result.state === "failed").length;
 
   return (
     <>
-      <DialogBody className="create-body strategy-body">
-        <ol className="create-steps strategy-steps" aria-label="Progress">{["Strategy", "Base date and slots", "Metadata", "Review", "Results"].map((label, index) => <li key={label} aria-current={index === ["strategy", "slots", "metadata", "review", "results"].indexOf(step) ? "step" : undefined} className={index === ["strategy", "slots", "metadata", "review", "results"].indexOf(step) ? "active" : ""}><span>{index + 1}</span>{label}</li>)}</ol>
-          {step === "strategy" && <div className="strategy-layout">
-            <section><h4>Saved strategies</h4><p className="create-help">Strategies store destination rules only. Content is supplied each time they are used.</p><div className="strategy-list">{strategies.length === 0 && <div className="create-note">No strategies saved yet.</div>}{strategies.map((strategy) => <div className="strategy-list-row" key={strategy.id}><div><strong>{strategy.name}</strong><span>{strategy.rules.length} destination{strategy.rules.length === 1 ? "" : "s"} · {deriveStrategySlots(strategy.rules).length} slot{deriveStrategySlots(strategy.rules).length === 1 ? "" : "s"}</span></div><button type="button" className="btn-primary btn-mini" onClick={() => useStrategy(strategy)}>Use</button><button type="button" className="btn-secondary btn-mini" onClick={() => editStrategy(strategy)}>Edit</button><button type="button" className="btn-danger btn-mini" onClick={() => deleteStrategy(strategy)}>Delete</button></div>)}</div></section>
-            <section className="strategy-editor"><h4>{editingId ? "Edit strategy" : "Create strategy"}</h4><label>Name</label><input type="text" value={strategyName} onChange={(event) => setStrategyName(event.target.value)} placeholder="Excel Reel Distribution" />
-              <div className="strategy-rules">{rules.map((rule, index) => <div className="strategy-rule" key={rule.id}><div className="strategy-rule-head"><strong>Rule {index + 1}</strong>{rules.length > 1 && <button type="button" className="btn-danger btn-mini" onClick={() => setRules((current) => current.filter((item) => item.id !== rule.id))}>Remove</button>}</div><div className="strategy-rule-grid"><div><label>Slot name</label><input value={rule.slotName} onChange={(event) => setRules((current) => current.map((item) => item.id === rule.id ? { ...item, slotName: event.target.value } : item))} /></div><div><label>Platform</label><select value={rule.platform} onChange={(event) => { const platform = event.target.value as PublishingPlatform; setRules((current) => current.map((item) => item.id === rule.id ? { ...item, platform, contentType: PLATFORM_CAPABILITIES[platform].contentTypes[0].name } : item)); }}><option value="ig">Instagram</option><option value="th">Threads</option><option value="fb">Facebook</option><option value="yt">YouTube</option></select></div><div><label>Content type</label><select value={rule.contentType} onChange={(event) => setRules((current) => current.map((item) => item.id === rule.id ? { ...item, contentType: event.target.value } : item))}>{PLATFORM_CAPABILITIES[rule.platform].contentTypes.map((type) => <option key={type.name}>{type.name}</option>)}</select></div><div><label>Day offset</label><input type="number" min="0" value={rule.dayOffset} onChange={(event) => setRules((current) => current.map((item) => item.id === rule.id ? { ...item, dayOffset: Number(event.target.value) } : item))} /></div><div><label>Time</label><input type="time" value={rule.time} onChange={(event) => setRules((current) => current.map((item) => item.id === rule.id ? { ...item, time: event.target.value } : item))} /></div><div className="strategy-slot-type"><label>Required slot type</label><strong>{getContentTypeCapability(rule.platform, rule.contentType)?.mediaType === "none" ? "Text" : getContentTypeCapability(rule.platform, rule.contentType)?.mediaType}</strong></div></div></div>)}</div>
-              <div className="strategy-editor-actions"><button type="button" className="btn-secondary" disabled={rules.length >= MAX_STRATEGY_DESTINATIONS} onClick={() => setRules((current) => [...current, newRule()])}>Add rule</button>{editingId && <button type="button" className="btn-secondary" onClick={resetEditor}>Cancel edit</button>}<button type="button" className="btn-primary" onClick={saveStrategy}>{editingId ? "Save changes" : "Save strategy"}</button></div>{strategyErrors.length > 0 && <ul className="create-errors">{strategyErrors.map((error) => <li key={error}>{error}</li>)}</ul>}</section>
-          </div>}
+      <DialogBody>
+        <StepIndicator steps={["Strategy", "Content", "Text", "Review", "Results"]} current={["strategy", "slots", "metadata", "review", "results"].indexOf(step)} />
 
-          {step === "slots" && activeStrategy && <div><h4>{activeStrategy.name}</h4><p className="create-help">Choose a base date and supply every unique content slot. One upload is reused by all rules that reference that slot.</p><label>Base date</label><input type="date" value={baseDate} onChange={(event) => setBaseDate(event.target.value)} /><div className="strategy-slots">{Object.entries(slots).map(([key, slot]) => <section className="destination-card" key={key}><div className="destination-card-title"><strong>{slot.definition.name}</strong><span>{slot.definition.type} · {slot.definition.ruleCount} destination{slot.definition.ruleCount === 1 ? "" : "s"}</span></div>{slot.definition.type === "text" ? <textarea value={slot.text} onChange={(event) => updateSlot(key, { text: event.target.value, error: "" })} placeholder="Source text" /> : <><div className="create-mode-picker strategy-slot-modes"><button type="button" className={slot.mode === "upload" ? "active" : ""} onClick={() => updateSlot(key, { mode: "upload", media: null, error: "" })}>Upload once</button><button type="button" className={slot.mode === "url" ? "active" : ""} onClick={() => updateSlot(key, { mode: "url", media: null, error: "" })}>Public URL</button></div>{slot.mode === "upload" ? <input type="file" accept={getSupportedTypes().join(",")} disabled={slot.busy} onChange={(event) => uploadSlotFile(key, event.target.files?.[0])} /> : <div className="create-url-row"><input value={slot.urlInput} onChange={(event) => updateSlot(key, { urlInput: event.target.value, media: null, error: "" })} placeholder="https://…" /><button type="button" className="btn-secondary" disabled={slot.busy || !slot.urlInput.trim()} onClick={() => validateSlotUrl(key)}>{slot.busy ? "Checking…" : "Validate"}</button></div>}{slot.busy && <div className="create-upload-progress"><span /></div>}{slot.media && <div className="create-media-preview">{slot.media.type === "image" ? <img src={slot.media.url} alt="" /> : <video src={slot.media.url} preload="metadata" />}<div><strong>Validated {slot.media.type}</strong><span>{slot.media.origin === "upload" ? "Uploaded once to Cloudinary" : "Public URL"}</span></div></div>}</>}{slot.error && <div className="create-errors">{slot.error}</div>}</section>)}</div>{slotErrors.length > 0 && <ul className="create-errors">{slotErrors.map((error) => <li key={error}>{error}</li>)}</ul>}</div>}
+        {step === "strategy" && <div className="step-panel grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.3fr)]">
+          <section className="grid content-start gap-3">
+            <div><h3 className="text-sm font-bold">Saved strategies</h3><p className="text-xs text-muted-foreground">A strategy stores where and when to post. You add the content each time.</p></div>
+            {strategies.length === 0 && <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">No strategies yet. Create one on the right.</p>}
+            <ul className="stagger grid gap-2">{strategies.map((strategy) => {
+              const slotCount = deriveStrategySlots(strategy.rules).length;
+              return <li className="row-enter flex min-w-0 items-center gap-2 rounded-lg border border-border bg-panel-alt p-3" key={strategy.id}>
+                <div className="min-w-0 flex-1"><TruncatedText text={strategy.name} className="text-sm font-semibold" /><p className="text-xs text-muted-foreground">{strategy.rules.length} {strategy.rules.length === 1 ? "destination" : "destinations"} · {slotCount} {slotCount === 1 ? "slot" : "slots"}</p></div>
+                <Button type="button" size="sm" onClick={() => useStrategy(strategy)}>Use</Button>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={`Edit ${strategy.name}`} onClick={() => editStrategy(strategy)}><Pencil aria-hidden="true" /></Button>
+                <Button type="button" variant="ghost" size="icon-sm" className="delete-dip text-destructive hover:text-destructive" aria-label={`Delete ${strategy.name}`} onClick={() => deleteStrategy(strategy)}><Trash2 aria-hidden="true" /></Button>
+              </li>;
+            })}</ul>
+          </section>
+          <section className="grid content-start gap-4 rounded-lg border border-border bg-panel-alt p-4">
+            <h3 className="text-sm font-bold">{editingId ? "Edit strategy" : "New strategy"}</h3>
+            <FormField label="Name">{(control) => <Input {...control} value={strategyName} onChange={(event) => setStrategyName(event.target.value)} placeholder="e.g. Excel reel distribution" />}</FormField>
+            <ol className="grid gap-3">{rules.map((rule, index) => {
+              const capability = getContentTypeCapability(rule.platform, rule.contentType);
+              return <li className="row-enter grid gap-3 rounded-md border border-border bg-panel p-3" key={rule.id}>
+                <div className="flex items-center justify-between text-xs font-bold">Destination {index + 1}
+                  {rules.length > 1 && <Button type="button" variant="ghost" size="icon-sm" className="delete-dip" aria-label={`Remove destination ${index + 1}`} onClick={() => setRules((current) => current.filter((item) => item.id !== rule.id))}><Trash2 aria-hidden="true" /></Button>}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <FormField label="Slot" hint={`Needs ${capability?.mediaType === "none" ? "text" : capability?.mediaType || "media"}`}>{(control) => <Input {...control} value={rule.slotName} onChange={(event) => setRules((current) => current.map((item) => item.id === rule.id ? { ...item, slotName: event.target.value } : item))} />}</FormField>
+                  <FormField label="Platform">{(control) => (
+                    <Select value={rule.platform} onValueChange={(value) => { const platform = value as PublishingPlatform; setRules((current) => current.map((item) => item.id === rule.id ? { ...item, platform, contentType: PLATFORM_CAPABILITIES[platform].contentTypes[0].name } : item)); }}>
+                      <SelectTrigger {...control}><SelectValue /></SelectTrigger>
+                      <SelectContent>{PLATFORMS.map((platform) => <SelectItem key={platform} value={platform}><PlatformIcon platform={platform} />{platformDataMap[platform].name}</SelectItem>)}</SelectContent>
+                    </Select>
+                  )}</FormField>
+                  <FormField label="Type">{(control) => (
+                    <Select value={rule.contentType} onValueChange={(value) => setRules((current) => current.map((item) => item.id === rule.id ? { ...item, contentType: value } : item))}>
+                      <SelectTrigger {...control}><SelectValue /></SelectTrigger>
+                      <SelectContent>{PLATFORM_CAPABILITIES[rule.platform].contentTypes.map((type) => <SelectItem key={type.name} value={type.name}>{type.name}</SelectItem>)}</SelectContent>
+                    </Select>
+                  )}</FormField>
+                  <FormField label="Days after start">{(control) => <Input {...control} type="number" inputMode="numeric" min={0} value={rule.dayOffset} onChange={(event) => setRules((current) => current.map((item) => item.id === rule.id ? { ...item, dayOffset: Math.max(0, Number(event.target.value) || 0) } : item))} />}</FormField>
+                  <FormField label="Time">{(control) => <Input {...control} type="time" value={rule.time} onChange={(event) => setRules((current) => current.map((item) => item.id === rule.id ? { ...item, time: event.target.value } : item))} />}</FormField>
+                </div>
+              </li>;
+            })}</ol>
+            {strategyErrors.length > 0 && <ul role="alert" className="field-error list-disc pl-5 text-sm text-destructive">{strategyErrors.map((error) => <li key={error}>{error}</li>)}</ul>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="secondary" disabled={rules.length >= MAX_STRATEGY_DESTINATIONS} onClick={() => setRules((current) => [...current, newRule()])}><Plus aria-hidden="true" />Add destination</Button>
+              {editingId && <Button type="button" variant="ghost" onClick={resetEditor}>Cancel edit</Button>}
+              <Button type="button" onClick={saveStrategy}>{editingId ? "Save changes" : "Save strategy"}</Button>
+            </div>
+          </section>
+        </div>}
 
-          {step === "metadata" && <div><h4>Destination metadata</h4><p className="create-help">Each generated destination remains independently editable.</p><details className="strategy-metadata-import"><summary>Optional Metadata JSON autofill</summary><p>Match destinations by slot, platform, canonical content type, day offset, and time. Import only fills fields; it never creates posts.</p><textarea className="json-code" value={metadataJson} onChange={(event) => { setMetadataJson(event.target.value); setMetadataErrors([]); setMetadataNotice(""); }} placeholder={'{"schemaVersion":1,"slots":{"MainVideo":{"destinations":[{"platform":"ig","contentType":"Reel","dayOffset":0,"time":"09:30","caption":"..."}]}}}'} /><button type="button" className="btn-secondary" disabled={!metadataJson.trim()} onClick={applyMetadataJson}>Validate & apply metadata</button>{metadataNotice && <div className="bulk-ok">{metadataNotice}</div>}{metadataErrors.length > 0 && <ul className="create-errors">{metadataErrors.map((error) => <li key={error}>{error}</li>)}</ul>}</details><div className="destination-details">{destinations.map((destination) => <section className="destination-card" key={destination.key}><div className="destination-card-title"><PlatformIcon platform={destination.platform} /><strong>{platformDataMap[destination.platform].name} · {destination.contentType}</strong><span>Slot: {destination.slotName}</span></div>{metadataFields(destination.platform).map((field) => <React.Fragment key={field}><label>{field.charAt(0).toUpperCase() + field.slice(1)}{field === "title" || (field === "content" && destination.contentType === "Text") ? " *" : ""}</label>{field === "title" ? <input value={destination[field]} onChange={(event) => updateDestination(destination.key, { [field]: event.target.value })} /> : <textarea value={destination[field]} onChange={(event) => updateDestination(destination.key, { [field]: event.target.value })} />}</React.Fragment>)}<div className="destination-schedule"><div><label>Date</label><input value={destination.date} readOnly /></div><div><label>Time</label><input value={destination.time} readOnly /></div></div></section>)}</div></div>}
+        {step === "slots" && activeStrategy && <div className="step-panel grid gap-4">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-end">
+            <div className="min-w-0"><h3 className="truncate text-md font-bold">{activeStrategy.name}</h3><p className="text-sm text-muted-foreground">Add content for each slot. One upload is reused by every destination that uses the slot.</p></div>
+            <FormField label="Start date">{(control) => <DatePicker {...control} value={baseDate} onChange={setBaseDate} />}</FormField>
+          </div>
+          <div className="grid gap-3">{Object.entries(slots).map(([key, slot]) => <section className="grid gap-3 rounded-lg border border-border bg-panel-alt p-4" key={key}>
+            <h4 className="flex min-w-0 items-center gap-2 text-sm font-bold"><span className="truncate">{slot.definition.name}</span><span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground">{slot.definition.type} · {slot.definition.ruleCount} {slot.definition.ruleCount === 1 ? "destination" : "destinations"}</span></h4>
+            {slot.definition.type === "text" ? <Textarea aria-label={`${slot.definition.name} text`} value={slot.text} onChange={(event) => updateSlot(key, { text: event.target.value, error: "" })} placeholder="Text for this slot" /> : <>
+              <ToggleGroup type="single" aria-label="Source" value={slot.mode} onValueChange={(value) => value && updateSlot(key, { mode: value as SlotMode, media: null, error: "" })} className="w-fit">
+                <ToggleGroupItem value="upload"><Upload className="size-3.5" aria-hidden="true" />Upload</ToggleGroupItem>
+                <ToggleGroupItem value="url"><Link2 className="size-3.5" aria-hidden="true" />URL</ToggleGroupItem>
+              </ToggleGroup>
+              {slot.mode === "upload"
+                ? <div className="flex flex-wrap items-center gap-3"><label className={cn(buttonVariants({ variant: "secondary" }), "cursor-pointer", slot.busy && "pointer-events-none opacity-50")}><ImagePlus aria-hidden="true" />Choose {slot.definition.type}<input type="file" className="sr-only" accept={getSupportedTypes().join(",")} disabled={slot.busy} onChange={(event) => uploadSlotFile(key, event.target.files?.[0])} /></label></div>
+                : <div className="flex gap-2"><Input aria-label={`${slot.definition.name} URL`} inputMode="url" value={slot.urlInput} onChange={(event) => updateSlot(key, { urlInput: event.target.value, media: null, error: "" })} placeholder="https://…" /><Button type="button" variant="secondary" disabled={!slot.urlInput.trim()} loading={slot.busy} onClick={() => validateSlotUrl(key)}>Check</Button></div>}
+              {slot.busy && <Progress aria-label="Working" />}
+              {slot.media && <div className="enter-fade flex items-center gap-3 rounded-md border border-border p-2">{slot.media.type === "image" ? <img src={slot.media.url} alt="" className="h-12 w-16 rounded-md bg-black object-cover" /> : <video src={slot.media.url} preload="metadata" className="h-12 w-16 rounded-md bg-black object-cover" />}<div className="min-w-0"><p className="flex items-center gap-1.5 text-sm font-semibold"><Check className="check-draw size-4 text-success" aria-hidden="true" />{slot.media.type === "image" ? "Image ready" : "Video ready"}</p><p className="text-xs text-muted-foreground">{slot.media.origin === "upload" ? "Uploaded once" : "Public URL"}</p></div></div>}
+            </>}
+            {slot.error && <p role="alert" className="field-error text-sm text-destructive">{slot.error}</p>}
+          </section>)}</div>
+          {slotErrors.length > 0 && <ul role="alert" className="field-error list-disc pl-5 text-sm text-destructive">{slotErrors.map((error) => <li key={error}>{error}</li>)}</ul>}
+        </div>}
 
-          {step === "review" && <div><h4>Review generated posts</h4><p className="create-help">Nothing is submitted until confirmation.</p>{conflicts.length > 0 && <div className="create-conflicts"><strong>Duplicate conflicts must be resolved</strong>{conflicts.map((conflict) => { const destination = destinations.find((item) => item.key === conflict.destinationKey); return <div key={`${conflict.destinationKey}-${conflict.message}`}>{destination ? `${platformDataMap[destination.platform].name} ${destination.contentType} (${destination.slotName})` : "Destination"}: {conflict.source === "current operation" ? "duplicates another generated post for the same date." : conflict.message}</div>; })}</div>}<div className="strategy-review-grid">{validationRows.map(({ destination, media, validation, action }) => <section className="review-card strategy-review-card" key={destination.key}><div className="destination-card-title"><PlatformIcon platform={destination.platform} /><strong>{platformDataMap[destination.platform].name} · {destination.contentType}</strong><span>{destination.slotName}</span></div>{media && <div className="review-media">{media.type === "image" ? <img src={media.url} alt="" /> : <video src={media.url} preload="metadata" />}</div>}<p>{previewText(destination)}</p><dl><div><dt>Date</dt><dd>{destination.date}</dd></div><div><dt>Time</dt><dd>{destination.time}</dd></div><div><dt>Action</dt><dd>{action ? destinationActionLabel(action) : "Invalid schedule"}</dd></div><div><dt>Validation</dt><dd>{validation.errors.length ? "Error" : "Ready"}</dd></div></dl>{validation.errors.length > 0 && <ul className="create-errors">{validation.errors.map((error) => <li key={error}>{error}</li>)}</ul>}</section>)}</div></div>}
+        {step === "metadata" && <div className="step-panel grid gap-4">
+          <p className="text-sm text-muted-foreground">Write the text for each post. Each one stays editable.</p>
+          <details className="rounded-lg border border-border bg-panel-alt px-3 py-2">
+            <summary className="cursor-pointer text-sm font-semibold">Fill from JSON (optional)</summary>
+            <div className="mt-3 grid gap-3">
+              <p className="text-xs text-muted-foreground">Destinations are matched by slot, platform, type, day offset and time. This only fills fields; it never creates posts.</p>
+              <Textarea className="min-h-32 font-mono text-xs" aria-label="Metadata JSON" value={metadataJson} onChange={(event) => { setMetadataJson(event.target.value); setMetadataErrors([]); setMetadataNotice(""); }} placeholder={'{"schemaVersion":1,"slots":{"MainVideo":{"destinations":[{"platform":"ig","contentType":"Reel","dayOffset":0,"time":"09:30","caption":"..."}]}}}'} />
+              <Button type="button" variant="secondary" className="w-fit" disabled={!metadataJson.trim()} onClick={applyMetadataJson}>Check and fill</Button>
+              {metadataNotice && <p className="success-pulse rounded-md border border-[var(--status-published-border)] p-2 text-sm">{metadataNotice}</p>}
+              {metadataErrors.length > 0 && <ul role="alert" className="field-error list-disc pl-5 text-sm text-destructive">{metadataErrors.map((error) => <li key={error}>{error}</li>)}</ul>}
+            </div>
+          </details>
+          <div className="grid gap-3">{destinations.map((destination) => <section className="grid gap-3 rounded-lg border border-border bg-panel-alt p-4" key={destination.key}>
+            <h4 className="flex min-w-0 items-center gap-2 text-sm font-bold"><PlatformIcon platform={destination.platform} /><span className="truncate">{platformDataMap[destination.platform].name} · {destination.contentType}</span><span className="ml-auto shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{formatDate(destination.date, { short: true })}, {formatTime(destination.time)} · {destination.slotName}</span></h4>
+            {metadataFields(destination.platform).map((field) => (
+              <FormField key={field} label={field.charAt(0).toUpperCase() + field.slice(1)} required={field === "title" || (field === "content" && destination.contentType === "Text")}>
+                {(control) => field === "title"
+                  ? <Input {...control} value={destination[field]} onChange={(event) => updateDestination(destination.key, { [field]: event.target.value })} />
+                  : <Textarea {...control} rows={3} value={destination[field]} onChange={(event) => updateDestination(destination.key, { [field]: event.target.value })} />}
+              </FormField>
+            ))}
+          </section>)}</div>
+        </div>}
 
-          {step === "results" && <div><h4>{processing ? "Processing destinations" : "Strategy complete"}</h4><div className="result-summary"><strong>Successful: {successful}</strong><strong>Failed: {failed}</strong></div><div className="create-results">{results.map((result) => { const destination = destinations.find((item) => item.key === result.destinationKey)!; return <div className={`create-result ${result.state}`} key={result.destinationKey}><PlatformIcon platform={destination.platform} /><div><strong>{platformDataMap[destination.platform].name} · {destination.contentType}</strong><span>{result.message}</span>{result.error && <small>{result.error}</small>}{result.postId && <small>Planner post: {result.postId}</small>}</div><span className="result-state">{result.state === "processing" ? "…" : result.state === "success" ? "✓" : result.state === "failed" ? "!" : "·"}</span></div>; })}</div></div>}
+        {step === "review" && <div className="step-panel grid gap-3">
+          <p className="text-sm text-muted-foreground">Nothing is saved until you schedule.</p>
+          {conflicts.length > 0 && <div role="alert" className="field-error rounded-lg border border-[var(--status-failed-border)] bg-destructive-surface p-3 text-sm text-destructive"><p className="font-semibold">Fix these duplicates first</p><ul className="mt-1 list-disc pl-5">{conflicts.map((conflict) => { const destination = destinations.find((item) => item.key === conflict.destinationKey); return <li key={`${conflict.destinationKey}-${conflict.message}`}>{destination ? `${platformDataMap[destination.platform].name} ${destination.contentType} (${destination.slotName})` : "Destination"}: {conflict.source === "current operation" ? "duplicates another generated post for the same date." : conflict.message}</li>; })}</ul></div>}
+          <div className="grid gap-3 md:grid-cols-2">{validationRows.map(({ destination, media, validation, action }) => <section className={cn("flex min-w-0 gap-3 rounded-lg border border-border bg-panel-alt p-4", validation.errors.length > 0 && "border-[var(--status-failed-border)]")} key={destination.key}>
+            <div className="min-w-0 flex-1">
+              <h4 className="mb-2 flex min-w-0 items-center gap-2 text-sm font-bold"><PlatformIcon platform={destination.platform} /><span className="truncate">{platformDataMap[destination.platform].name} · {destination.contentType}</span></h4>
+              <p className="line-clamp-3 text-sm [overflow-wrap:anywhere]">{previewText(destination)}</p>
+              <dl className="mt-2 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+                <dt className="text-muted-foreground">When</dt><dd>{formatDate(destination.date)}, {formatTime(destination.time)}</dd>
+                <dt className="text-muted-foreground">How</dt><dd>{action ? destinationActionLabel(action) : "Invalid schedule"}</dd>
+                <dt className="text-muted-foreground">Slot</dt><dd className="truncate">{destination.slotName}</dd>
+              </dl>
+              {validation.errors.length > 0 && <ul role="alert" className="mt-2 list-disc pl-5 text-xs text-destructive">{validation.errors.map((error) => <li key={error}>{error}</li>)}</ul>}
+            </div>
+            {media && (media.type === "image" ? <img src={media.url} alt="" className="h-14 w-16 shrink-0 rounded-md bg-black object-cover" /> : <video src={media.url} preload="metadata" className="h-14 w-16 shrink-0 rounded-md bg-black object-cover" />)}
+          </section>)}</div>
+        </div>}
+
+        {step === "results" && <ProcessResults processing={processing} rows={results.map((result) => {
+          const destination = destinations.find((item) => item.key === result.destinationKey)!;
+          return { key: result.destinationKey, platform: destination.platform, title: `${platformDataMap[destination.platform].name} · ${destination.contentType} (${destination.slotName})`, result };
+        })} />}
       </DialogBody>
 
       <DialogFooter className="justify-between">

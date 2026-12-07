@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { isImageFile, uploadMediaFile, validateMediaFile } from "../../lib/cloudinary";
 import { normalizeSourceIdentity, sanitizeProcessError, type CreateMediaSource } from "../../lib/createPostWorkflow";
+import { ImagePlus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { TruncatedText } from "@/components/app/TruncatedText";
 
 interface ImageRow { id: number; name: string; preview: string; media?: CreateMediaSource; error?: string; }
 
@@ -14,6 +17,7 @@ export const MultipleImagesSource: React.FC<{
   const nextId = useRef(0);
   const localUrls = useRef(new Set<string>());
   const mounted = useRef(true);
+  const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -63,15 +67,21 @@ export const MultipleImagesSource: React.FC<{
     }
   };
 
-  return <div className="create-source-box">
-    <label>Multiple images · select at least two in posting order (Instagram up to 10, Threads up to 20)</label>
-    <input type="file" accept="image/*" multiple onChange={upload} disabled={busy} />
-    {busy && <small>Uploading images to Cloudinary…</small>}
-    {error && <div className="create-errors">{error}</div>}
-    {rows.map((row, index) => <div className="create-media-preview" key={row.id}>
-      {row.preview && <img src={row.preview} alt={`${index + 1}. ${row.name}`} />}
-      <div><strong>{index + 1}. {row.name}</strong><span>{row.error || (row.media ? "Uploaded" : "Uploading / queued")}</span></div>
-      <button type="button" className="btn-secondary" disabled={busy} onClick={() => setRows((current) => current.filter((item) => item.id !== row.id))}>Remove image {index + 1}</button>
-    </div>)}
+  return <div className="grid gap-3 rounded-lg border border-dashed border-border p-4">
+    <input ref={inputRef} type="file" accept="image/*" multiple onChange={upload} disabled={busy} hidden />
+    <div className="flex flex-wrap items-center gap-3">
+      <Button type="button" variant="secondary" onClick={() => inputRef.current?.click()} loading={busy}><ImagePlus aria-hidden="true" />Add images</Button>
+      <p className="text-xs text-subtle">At least two, in posting order. Instagram takes up to 10, Threads up to 20.</p>
+    </div>
+    {error && <p role="alert" className="field-error text-sm font-medium text-destructive">{error}</p>}
+    {rows.length > 0 && <ol className="stagger grid gap-2 sm:grid-cols-2">{rows.map((row, index) => <li className="row-enter flex min-w-0 items-center gap-3 rounded-md border border-border p-2" key={row.id}>
+      <span className="w-5 shrink-0 text-center text-xs font-bold tabular-nums text-muted-foreground">{index + 1}</span>
+      {row.preview ? <img src={row.preview} alt="" className="size-12 shrink-0 rounded-md bg-panel-alt object-cover" /> : <span className="size-12 shrink-0 rounded-md bg-panel-alt" />}
+      <div className="min-w-0 flex-1">
+        <TruncatedText text={row.name} className="text-sm font-semibold" />
+        <span className={row.error ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>{row.error || (row.media ? "Uploaded" : "Uploading…")}</span>
+      </div>
+      <Button type="button" variant="ghost" size="icon-sm" className="delete-dip" disabled={busy} aria-label={`Remove image ${index + 1}`} onClick={() => setRows((current) => current.filter((item) => item.id !== row.id))}><Trash2 aria-hidden="true" /></Button>
+    </li>)}</ol>}
   </div>;
 };

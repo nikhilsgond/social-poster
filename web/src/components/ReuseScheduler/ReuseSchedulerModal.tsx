@@ -7,6 +7,16 @@ import { PlatformIcon, platformDataMap } from "../common/PlatformIcon";
 import { FormDialog, useRequestClose } from "@/components/app/FormDialog";
 import { DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Plus, Trash2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { FormField } from "@/components/app/FormField";
+import { DatePicker } from "@/components/app/DatePicker";
+import { normalizeUrl } from "@/lib/postForm";
+import { formatDate, formatTime, timeZoneName } from "@/lib/dates";
 import type { Platform, Post } from "../../types/post";
 
 const SUPPORTED_PLATFORMS: Platform[] = ["ig", "th", "fb", "yt"];
@@ -211,85 +221,89 @@ const ReuseForm: React.FC<{ sourcePost: Post | null; onClose: () => void; onDirt
       </DialogHeader>
       {step === "edit" ? (
         <>
-          <DialogBody>
-            <div className="reuse-tabs">
-              <button type="button" className={activeTool === "manual" ? "active" : ""} onClick={() => setActiveTool("manual")}>Manual</button>
-              <button type="button" className={activeTool === "json" ? "active" : ""} onClick={() => setActiveTool("json")}>JSON</button>
-            </div>
+          <DialogBody className="grid gap-4">
+            <Tabs value={activeTool} onValueChange={(value) => setActiveTool(value as "manual" | "json")}>
+              <TabsList aria-label="Input method"><TabsTrigger value="manual">Form</TabsTrigger><TabsTrigger value="json">JSON</TabsTrigger></TabsList>
+            </Tabs>
 
             {activeTool === "json" && (
-              <div className="reuse-tool">
-                <label>Scheduling JSON</label>
-                <textarea className="json-code" value={jsonText} onChange={(event) => setJsonText(event.target.value)} placeholder='[{"platform":"ig","contentType":"Post","caption":"...","mediaUrl":"https://...","date":"2026-10-01","time":"10:00"}]' />
-                <button type="button" className="btn-secondary" onClick={loadJson} disabled={!jsonText.trim()}>Validate &amp; load for editing</button>
-                {!!jsonErrors.length && <div className="bulk-errors">{jsonErrors.map((error, index) => <div className="error" key={index}>{error}</div>)}</div>}
-                {!!jsonWarnings.length && <div className="bulk-errors reuse-warnings">{jsonWarnings.map((warning, index) => <div className="error" key={index}>{warning}</div>)}</div>}
+              <div className="step-panel grid gap-3">
+                <FormField label="Scheduling JSON" hint="An array of posts. Loaded posts open in the form for review.">
+                  {(control) => <Textarea {...control} className="min-h-40 font-mono text-xs" value={jsonText} onChange={(event) => setJsonText(event.target.value)} placeholder='[{"platform":"ig","contentType":"Post","caption":"...","mediaUrl":"https://...","date":"2026-10-01","time":"10:00"}]' />}
+                </FormField>
+                <Button type="button" variant="secondary" className="w-fit" onClick={loadJson} disabled={!jsonText.trim()}>Check and load</Button>
+                {!!jsonErrors.length && <ul role="alert" className="field-error list-disc pl-5 text-sm text-destructive">{jsonErrors.map((error, index) => <li key={index}>{error}</li>)}</ul>}
+                {!!jsonWarnings.length && <ul className="list-disc pl-5 text-sm text-warning">{jsonWarnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>}
               </div>
             )}
 
             {activeTool === "manual" && (
-              <>
-                <div className="reuse-count">{drafts.length} of {MAX_ITEMS} posts</div>
-                <div className="reuse-items">
+              <div className="step-panel grid gap-3">
+                <ol className="stagger grid gap-3">
                   {drafts.map((draft, index) => {
-                    const fields = FIELD_SCHEMA[draft.platform];
+                    const fields = FIELD_SCHEMA[draft.platform].filter((field) => field.type !== "select");
                     return (
-                      <section className="reuse-item" key={draft.key}>
-                        <div className="reuse-item-head">
-                          <strong>Post {index + 1}</strong>
-                          {drafts.length > 1 && <button type="button" className="btn-danger btn-mini" onClick={() => setDrafts((items) => items.filter((item) => item.key !== draft.key))}>Remove</button>}
+                      <li className="row-enter grid gap-4 rounded-lg border border-border bg-panel-alt p-4" key={draft.key}>
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-sm font-bold">Post {index + 1}</h3>
+                          {drafts.length > 1 && <Button type="button" variant="ghost" size="icon-sm" className="delete-dip" aria-label={`Remove post ${index + 1}`} onClick={() => setDrafts((items) => items.filter((item) => item.key !== draft.key))}><Trash2 aria-hidden="true" /></Button>}
                         </div>
-                        <div className="reuse-form-grid">
-                          <div className="reuse-span-2">
-                            <label>Platform</label>
-                            <div className="platform-picker">
-                              {SUPPORTED_PLATFORMS.map((platform) => <button key={platform} type="button" className={`platform-pick-btn${draft.platform === platform ? " active" : ""}`} onClick={() => changePlatform(draft, platform)}><PlatformIcon platform={platform} /> {platformDataMap[platform].name}</button>)}
-                            </div>
-                          </div>
-                          {fields.map((field) => (
-                            <div className={field.type === "textarea" ? "reuse-span-2" : ""} key={field.key}>
-                              <label>{field.label}</label>
-                              {field.type === "select" ? (
-                                <select value={draft.contentType} onChange={(event) => updateDraft(draft.key, { contentType: event.target.value })}>{field.options?.map((option) => <option key={option}>{option}</option>)}</select>
-                              ) : field.type === "textarea" ? (
-                                <textarea value={String(draft[field.key as keyof ReuseDraft] || "")} onChange={(event) => updateDraft(draft.key, { [field.key]: event.target.value })} />
-                              ) : (
-                                <input type="text" value={String(draft[field.key as keyof ReuseDraft] || "")} onChange={(event) => updateDraft(draft.key, { [field.key]: event.target.value })} />
-                              )}
-                            </div>
-                          ))}
-                          <div className="reuse-span-2"><label>Media URL</label><input type="text" value={draft.mediaUrl} onChange={(event) => updateDraft(draft.key, { mediaUrl: event.target.value })} placeholder="https://..." /></div>
-                          <div><label>Date</label><input type="date" value={draft.date} onChange={(event) => updateDraft(draft.key, { date: event.target.value })} /></div>
-                          <div><label>Time</label><input type="time" value={draft.time} onChange={(event) => updateDraft(draft.key, { time: event.target.value })} /></div>
+                        <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+                          <FormField label="Platform">{(control) => (
+                            <ToggleGroup {...control} type="single" value={draft.platform} onValueChange={(value) => value && changePlatform(draft, value as Platform)}>
+                              {SUPPORTED_PLATFORMS.map((platform) => <ToggleGroupItem key={platform} value={platform} aria-label={platformDataMap[platform].name}><PlatformIcon platform={platform} /></ToggleGroupItem>)}
+                            </ToggleGroup>
+                          )}</FormField>
+                          <FormField label="Type">{(control) => (
+                            <Select value={draft.contentType} onValueChange={(contentType) => updateDraft(draft.key, { contentType })}>
+                              <SelectTrigger {...control}><SelectValue /></SelectTrigger>
+                              <SelectContent>{CONTENT_TYPES[draft.platform].map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
+                            </Select>
+                          )}</FormField>
                         </div>
-                      </section>
+                        {fields.map((field) => (
+                          <FormField key={field.key} label={field.label}>
+                            {(control) => field.type === "textarea"
+                              ? <Textarea {...control} rows={3} value={String(draft[field.key as keyof ReuseDraft] || "")} onChange={(event) => updateDraft(draft.key, { [field.key]: event.target.value })} />
+                              : <Input {...control} value={String(draft[field.key as keyof ReuseDraft] || "")} onChange={(event) => updateDraft(draft.key, { [field.key]: event.target.value })} />}
+                          </FormField>
+                        ))}
+                        <FormField label="Media URL">{(control) => <Input {...control} inputMode="url" value={draft.mediaUrl} onChange={(event) => updateDraft(draft.key, { mediaUrl: event.target.value })} onBlur={(event) => updateDraft(draft.key, { mediaUrl: normalizeUrl(event.target.value) })} placeholder="https://…" />}</FormField>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <FormField label="Date">{(control) => <DatePicker {...control} value={draft.date} onChange={(date) => updateDraft(draft.key, { date })} />}</FormField>
+                          <FormField label="Time" hint={timeZoneName()}>{(control) => <Input {...control} type="time" value={draft.time} onChange={(event) => updateDraft(draft.key, { time: event.target.value })} />}</FormField>
+                        </div>
+                      </li>
                     );
                   })}
-                </div>
-                <button type="button" className="btn-secondary" onClick={addItem} disabled={drafts.length >= MAX_ITEMS}>Add another post</button>
-              </>
+                </ol>
+                <Button type="button" variant="secondary" className="w-fit" onClick={addItem} disabled={drafts.length >= MAX_ITEMS}><Plus aria-hidden="true" />Add another post <span className="text-subtle tabular-nums">{drafts.length}/{MAX_ITEMS}</span></Button>
+              </div>
             )}
 
-            {!!validationErrors.length && <div className="bulk-errors">{validationErrors.map((error, index) => <div className="error" key={index}>{error}</div>)}</div>}
+            {!!validationErrors.length && <ul role="alert" className="field-error list-disc rounded-lg border border-[var(--status-failed-border)] bg-destructive-surface py-2 pl-8 pr-3 text-sm text-destructive">{validationErrors.map((error, index) => <li key={index}>{error}</li>)}</ul>}
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={requestClose}>Cancel</Button>
-            <Button type="button" onClick={review}>Review schedule</Button>
+            <Button type="button" onClick={review}>Review</Button>
           </DialogFooter>
         </>
       ) : (
         <>
-          <DialogBody>
-            <div className="bulk-ok"><strong>{drafts.length} post{drafts.length === 1 ? "" : "s"} ready.</strong> Nothing is saved until you confirm.</div>
-            <div className="reuse-preview-list">
+          <DialogBody className="grid gap-3">
+            <p className="text-sm text-muted-foreground"><strong className="text-foreground">{drafts.length} {drafts.length === 1 ? "post" : "posts"} ready.</strong> Nothing is saved until you schedule.</p>
+            <ul className="stagger grid gap-2">
               {previewRows.map((draft) => (
-                <div className="reuse-preview" key={draft.key}>
-                  <PlatformIcon platform={draft.platform} />
-                  <div><strong>{platformDataMap[draft.platform].name} · {draft.contentType}</strong><span>{draft.date} at {draft.time}</span><p>{draft.text}</p>{draft.mediaUrl && <small>Uses source media URL</small>}</div>
-                  <button type="button" className="btn-secondary btn-mini" onClick={() => setStep("edit")}>Edit</button>
-                </div>
+                <li className="row-enter flex min-w-0 items-start gap-3 rounded-lg border border-border bg-panel-alt p-3" key={draft.key}>
+                  <PlatformIcon platform={draft.platform} className="mt-0.5" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{platformDataMap[draft.platform].name} · {draft.contentType}</p>
+                    <p className="text-xs tabular-nums text-muted-foreground">{formatDate(draft.date)}, {formatTime(draft.time)}{draft.mediaUrl ? " · with media" : ""}</p>
+                    <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{draft.text}</p>
+                  </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </DialogBody>
           <DialogFooter className="justify-between">
             <Button type="button" variant="ghost" onClick={() => setStep("edit")}>Back to edit</Button>

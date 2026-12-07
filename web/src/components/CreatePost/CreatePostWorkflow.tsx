@@ -30,9 +30,24 @@ import {
   uploadMediaFile,
   validateMediaFile,
 } from "../../lib/cloudinary";
+import { Check, FileText, ImagePlus, Images, Link2, MessageSquareReply, Plus, Trash2, Upload } from "lucide-react";
 import { DialogBody, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { RadioCard, RadioGroup } from "@/components/ui/radio-group";
 import { useRequestClose } from "@/components/app/FormDialog";
+import { FormField } from "@/components/app/FormField";
+import { DatePicker } from "@/components/app/DatePicker";
+import { TagInput } from "@/components/app/TagInput";
+import { StepIndicator } from "./StepIndicator";
+import { ProcessResults } from "./ProcessResults";
+import { ReplyTargetPicker } from "./ReplyTargetPicker";
+import { normalizeUrl } from "@/lib/postForm";
+import { formatDate, formatTime, timeZoneName } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 import { MultipleImagesSource } from "./MultipleImagesSource";
 
 interface CreatePostWorkflowProps {
@@ -105,7 +120,7 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
     .sort((a, b) => (b.scheduledAt || "").localeCompare(a.scheduledAt || ""))
     .slice(0, 50), [posts]);
   const parentLabel = (post: Post) =>
-    `${post.date} ${post.time.slice(0, 5)} · ${post.contentType} · ${(post.content || post.caption || "No text").slice(0, 48)}`;
+    `${formatDate(post.date, { short: true })} ${formatTime(post.time)} · ${post.contentType} · ${post.content || post.caption || "No text"}`;
 
   const selectMode = (mode: ContentMode) => {
     if (processing || uploading) return;
@@ -153,7 +168,9 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
     setValidatingUrl(true);
     setContentError("");
     try {
-      const validated = await validateRemoteMediaUrl(mediaUrlInput);
+      const url = normalizeUrl(mediaUrlInput);
+      setMediaUrlInput(url);
+      const validated = await validateRemoteMediaUrl(url);
       setMedia(validated);
       setMediaPreview(validated.url);
     } catch (error) {
@@ -288,243 +305,212 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
     onProcessingChange?.(false);
   };
 
-  const renderMediaPreview = () => {
-    if (contentMode === "multiple-images") return null;
-    if (!activeMedia || !mediaPreview) return null;
-    return (
-      <div className="create-media-preview">
-        {activeMedia.type === "image"
-          ? <img src={mediaPreview} alt="Selected media" />
-          : <video src={mediaPreview} controls preload="metadata" />}
-        <div><strong>{activeMedia.type === "image" ? "Image" : "Video"}</strong><span>{activeMedia.origin === "upload" ? "Uploaded once to Cloudinary" : "Verified public URL"}</span></div>
-      </div>
-    );
-  };
-
   const dirty = step !== "results" && (step !== "content" || Boolean(media) || images.length > 0 || Boolean(mediaUrlInput.trim()));
   React.useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
-  const successful = results.filter((result) => result.state === "success").length;
-  const failed = results.filter((result) => result.state === "failed").length;
+  const mediaPreviewBlock = contentMode !== "multiple-images" && activeMedia && mediaPreview ? (
+    <div className="enter-fade mt-3 flex items-center gap-3 rounded-lg border border-border p-2.5">
+      {activeMedia.type === "image"
+        ? <img src={mediaPreview} alt="Selected media" className="h-16 w-20 shrink-0 rounded-md bg-black object-cover" />
+        : <video src={mediaPreview} controls preload="metadata" className="h-16 w-24 shrink-0 rounded-md bg-black object-cover" />}
+      <div className="min-w-0">
+        <p className="flex items-center gap-1.5 text-sm font-semibold"><Check className="check-draw size-4 text-success" aria-hidden="true" />{activeMedia.type === "image" ? "Image ready" : "Video ready"}</p>
+        <p className="text-xs text-muted-foreground">{activeMedia.origin === "upload" ? "Uploaded once, reused for every platform" : "Public URL checked"}</p>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <>
-      <DialogBody className="create-body">
-        <ol className="create-steps" aria-label="Progress">
-          {STEPS.map((item, index) => (
-            <li key={item.key} aria-current={item.key === step ? "step" : undefined} className={`${item.key === step ? "active" : ""}${index < currentStepIndex ? " complete" : ""}`}>
-              <span>{index + 1}</span>{item.label}
-            </li>
-          ))}
-        </ol>
-          {step === "content" && (
-            <div>
-              <h4>Choose the source content</h4>
-              <div className="create-mode-picker">
-                <button type="button" className={contentMode === "text" ? "active" : ""} onClick={() => selectMode("text")}>Text only</button>
-                <button type="button" className={contentMode === "upload" ? "active" : ""} onClick={() => selectMode("upload")}>Upload media</button>
-                <button type="button" className={contentMode === "url" ? "active" : ""} onClick={() => selectMode("url")}>Public media URL</button>
-                <button type="button" className={contentMode === "multiple-images" ? "active" : ""} onClick={() => selectMode("multiple-images")}>Multiple images / Carousel</button>
-              </div>
+      <DialogBody>
+        <StepIndicator steps={STEPS.map((item) => item.label)} current={currentStepIndex} />
 
-              {contentMode === "text" && <div className="create-note">Text-only content can be sent to Threads Text, Threads Poll or Facebook Text. Enter the platform-specific text later.</div>}
-              {contentMode === "upload" && (
-                <div className="create-source-box">
-                  <input ref={fileInputRef} type="file" accept={getSupportedTypes().join(",")} onChange={handleFile} hidden />
-                  <button type="button" className="btn-secondary" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
-                    {uploading ? "Uploading to Cloudinary…" : media?.origin === "upload" ? "Replace uploaded media" : "Choose image or video"}
-                  </button>
-                  {uploading && <div className="create-upload-progress"><span /></div>}
-                  <small>The file is validated using its browser MIME type and uploaded once for all destinations.</small>
+        {step === "content" && (
+          <div className="step-panel grid gap-4">
+            <RadioGroup aria-label="Source content" value={contentMode} onValueChange={(value) => selectMode(value as ContentMode)} className="grid-cols-2 sm:grid-cols-4">
+              <RadioCard value="text"><FileText className="size-4" aria-hidden="true" />Text only</RadioCard>
+              <RadioCard value="upload"><Upload className="size-4" aria-hidden="true" />Upload</RadioCard>
+              <RadioCard value="url"><Link2 className="size-4" aria-hidden="true" />Media URL</RadioCard>
+              <RadioCard value="multiple-images"><Images className="size-4" aria-hidden="true" />Carousel</RadioCard>
+            </RadioGroup>
+
+            {contentMode === "text" && <p className="rounded-lg border border-border bg-panel-alt p-3 text-sm text-muted-foreground">Text-only posts go to Threads (text or poll) or Facebook. You write the text per platform in step 3.</p>}
+            {contentMode === "upload" && (
+              <div className="rounded-lg border border-dashed border-border p-4">
+                <input ref={fileInputRef} type="file" accept={getSupportedTypes().join(",")} onChange={handleFile} hidden />
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button type="button" variant="secondary" onClick={() => fileInputRef.current?.click()} loading={uploading}>
+                    <ImagePlus aria-hidden="true" />{media?.origin === "upload" ? "Replace media" : "Choose image or video"}
+                  </Button>
+                  <p className="text-xs text-subtle">Uploaded once, then reused for every platform you pick.</p>
                 </div>
-              )}
-              {contentMode === "url" && (
-                <div className="create-source-box">
-                  <label>Existing public media URL</label>
-                  <div className="create-url-row">
-                    <input type="text" value={mediaUrlInput} onChange={(event) => {
+                {uploading && <Progress className="mt-3" aria-label="Uploading" />}
+              </div>
+            )}
+            {contentMode === "url" && (
+              <FormField label="Public media URL" hint="Paste a link with or without https://. We check the file type from the server, not the name.">
+                {(control) => (
+                  <div className="flex gap-2">
+                    <Input {...control} inputMode="url" value={mediaUrlInput} placeholder="https://…" onChange={(event) => {
                       setMediaUrlInput(event.target.value);
                       setMedia(null);
                       setMediaPreview(null);
                       setContentError("");
-                    }} placeholder="https://…" />
-                    <button type="button" className="btn-secondary" onClick={validateUrl} disabled={validatingUrl || !mediaUrlInput.trim()}>
-                      {validatingUrl ? "Checking…" : "Validate"}
-                    </button>
+                    }} onKeyDown={(event) => { if (event.key === "Enter" && mediaUrlInput.trim()) { event.preventDefault(); void validateUrl(); } }} />
+                    <Button type="button" variant="secondary" onClick={validateUrl} disabled={!mediaUrlInput.trim()} loading={validatingUrl}>Check</Button>
                   </div>
-                  <small>Type is determined from response metadata or a browser media probe, not only the filename.</small>
-                </div>
-              )}
-              {renderMediaPreview()}
-              {contentError && <div className="create-errors">{contentError}</div>}
-            </div>
-          )}
-
-          <div hidden={step !== "content" || contentMode !== "multiple-images"}>
-            <MultipleImagesSource onChange={setImages} onBusy={setUploading} />
+                )}
+              </FormField>
+            )}
+            {mediaPreviewBlock}
+            {contentError && <p role="alert" className="field-error text-sm font-medium text-destructive">{contentError}</p>}
           </div>
+        )}
 
-          {step === "platforms" && (
-            <div>
-              <h4>Select destinations</h4>
-              <p className="create-help">Each selection creates a separate planner post. The same source media is reused.</p>
-              <div className="destination-options">
-                {options.map((option) => {
-                  const selected = selectedKeys.includes(option.key);
-                  return (
-                    <button type="button" key={option.key} className={selected ? "selected" : ""} onClick={() => {
-                      setSelectedKeys((current) => selected ? current.filter((key) => key !== option.key) : [...current, option.key]);
-                    }}>
-                      <PlatformIcon platform={option.platform} />
-                      <span><strong>{platformDataMap[option.platform].name}</strong><small>{option.contentType}</small></span>
-                      <span className="destination-check">{selected ? "✓" : "+"}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {!selectedKeys.length && <div className="create-note">Select at least one destination.</div>}
+        <div hidden={step !== "content" || contentMode !== "multiple-images"}>
+          <MultipleImagesSource onChange={setImages} onBusy={setUploading} />
+        </div>
+
+        {step === "platforms" && (
+          <div className="step-panel grid gap-3">
+            <p className="text-sm text-muted-foreground">Each one becomes its own post. The same media is reused.</p>
+            <div className="stagger grid gap-2 sm:grid-cols-2">
+              {options.map((option) => {
+                const selected = selectedKeys.includes(option.key);
+                return (
+                  <button
+                    type="button"
+                    key={option.key}
+                    aria-pressed={selected}
+                    onClick={() => setSelectedKeys((current) => selected ? current.filter((key) => key !== option.key) : [...current, option.key])}
+                    className={cn("flex min-h-14 min-w-0 items-center gap-3 rounded-lg border border-border bg-panel-alt px-3 text-left outline-none transition-[border-color,background-color,transform] duration-micro ease-out active:scale-[.98] hover:border-border-strong focus-visible:ring-2 focus-visible:ring-ring", selected && "border-foreground bg-panel")}
+                  >
+                    <PlatformIcon platform={option.platform} />
+                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{platformDataMap[option.platform].name}</span><span className="block truncate text-xs text-muted-foreground">{option.contentType}</span></span>
+                    <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border border-border-strong transition-colors duration-micro", selected && "border-primary bg-primary text-primary-foreground")}>
+                      {selected && <Check className="check-pop size-3" strokeWidth={3} aria-hidden="true" />}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          )}
+            {!selectedKeys.length && <p className="text-sm text-subtle">Pick at least one.</p>}
+          </div>
+        )}
 
-          {step === "details" && (
-            <div>
-              <h4>Platform details</h4>
-              <div className="destination-details">
-                {destinations.map((destination) => {
-                  const capability = PLATFORM_CAPABILITIES[destination.platform];
-                  const errors = detailErrors[destination.key] || [];
-                  const pollOptions = destination.pollOptions?.length ? destination.pollOptions : ["", ""];
-                  const replies = destination.replies || [];
-                  const setReply = (index: number, changes: Partial<ReplyDraft>) => updateDestination(destination.key, {
-                    replies: replies.map((reply, i) => i === index ? { ...reply, ...changes } : reply),
-                  });
-                  return (
-                    <section className="destination-card" key={destination.key}>
-                      <div className="destination-card-title"><PlatformIcon platform={destination.platform} /><strong>{capability.name} · {destination.contentType}</strong></div>
-                      {capability.fields.title !== "unsupported" && (
-                        <><label>Title{capability.fields.title === "required" ? " *" : ""}</label><input type="text" value={destination.title} onChange={(event) => updateDestination(destination.key, { title: event.target.value })} /></>
-                      )}
-                      {destination.platform === "ig" && (
-                        <><label>Caption</label><textarea value={destination.caption} onChange={(event) => updateDestination(destination.key, { caption: event.target.value })} /></>
-                      )}
-                      {(destination.platform === "th" || destination.platform === "fb") && (
-                        <><label>{destination.contentType === "Poll" ? "Question *" : `Content${destination.contentType === "Text" ? " *" : ""}`}</label><textarea value={destination.content} onChange={(event) => updateDestination(destination.key, { content: event.target.value })} /></>
-                      )}
-                      {destination.platform === "th" && destination.contentType === "Poll" && (
-                        <div className="poll-options">
-                          <label>Poll options * <small>2-4 options, up to 25 characters each</small></label>
-                          {pollOptions.map((option, index) => (
-                            <div className="create-url-row" key={index}>
-                              <input type="text" maxLength={25} value={option} placeholder={`Option ${index + 1}`} aria-label={`Poll option ${index + 1}`}
-                                onChange={(event) => updateDestination(destination.key, { pollOptions: pollOptions.map((value, i) => i === index ? event.target.value : value) })} />
-                              {pollOptions.length > 2 && <button type="button" className="btn-secondary" aria-label={`Remove option ${index + 1}`}
-                                onClick={() => updateDestination(destination.key, { pollOptions: pollOptions.filter((_, i) => i !== index) })}>Remove</button>}
-                            </div>
-                          ))}
-                          {pollOptions.length < 4 && <button type="button" className="btn-secondary" onClick={() => updateDestination(destination.key, { pollOptions: [...pollOptions, ""] })}>Add option</button>}
-                        </div>
-                      )}
-                      {destination.platform === "th" && (
-                        <div className="reply-target">
-                          <label htmlFor={`reply-${destination.key}`}>Reply to <small>optional</small></label>
-                          <select id={`reply-${destination.key}`} value={destination.replyToPostId || ""}
-                            onChange={(event) => updateDestination(destination.key, { replyToPostId: event.target.value, replyToId: "" })}>
-                            <option value="">Not a reply</option>
-                            {threadsParents.map((post) => <option key={post.id} value={post.id}>{parentLabel(post)}</option>)}
-                          </select>
-                          {!destination.replyToPostId && (
-                            <input type="text" inputMode="numeric" aria-label="Threads post ID to reply to" placeholder="or paste a Threads post ID"
-                              value={destination.replyToId || ""} onChange={(event) => updateDestination(destination.key, { replyToId: event.target.value })} />
-                          )}
-                          {(destination.replyToPostId || destination.replyToId) && <small>Publishes as a reply. A planner parent must be published first.</small>}
-                        </div>
-                      )}
-                      {destination.platform === "yt" && (
-                        <><label>Description</label><textarea value={destination.description} onChange={(event) => updateDestination(destination.key, { description: event.target.value })} /></>
-                      )}
-                      <div className="destination-schedule">
-                        <div><label>Date *</label><input type="date" value={destination.date} onChange={(event) => updateDestination(destination.key, { date: event.target.value })} /></div>
-                        <div><label>Time *</label><input type="time" value={destination.time} onChange={(event) => updateDestination(destination.key, { time: event.target.value })} /></div>
-                      </div>
-                      {destination.platform === "th" && (
-                        <div className="thread-replies">
-                          <label>Replies to this post <small>scheduled together, published after it</small></label>
+        {step === "details" && (
+          <div className="step-panel grid gap-3">
+            {destinations.map((destination) => {
+              const capability = PLATFORM_CAPABILITIES[destination.platform];
+              const errors = detailErrors[destination.key] || [];
+              const replies = destination.replies || [];
+              const setReply = (index: number, changes: Partial<ReplyDraft>) => updateDestination(destination.key, {
+                replies: replies.map((reply, i) => i === index ? { ...reply, ...changes } : reply),
+              });
+              const textField = destination.platform === "ig" ? "caption" : destination.platform === "yt" ? "description" : "content";
+              const textLabel = destination.contentType === "Poll" ? "Question" : textField === "caption" ? "Caption" : textField === "description" ? "Description" : "Text";
+              const textRequired = destination.contentType === "Poll" || (destination.contentType === "Text" && textField === "content");
+              return (
+                <section className={cn("grid gap-4 rounded-lg border border-border bg-panel-alt p-4", errors.length > 0 && "border-[var(--status-failed-border)]")} key={destination.key}>
+                  <h3 className="flex min-w-0 items-center gap-2 text-sm font-bold"><PlatformIcon platform={destination.platform} /><span className="truncate">{capability.name} · {destination.contentType}</span></h3>
+                  {capability.fields.title !== "unsupported" && (
+                    <FormField label="Title" required={capability.fields.title === "required"}>{(control) => <Input {...control} value={destination.title} onChange={(event) => updateDestination(destination.key, { title: event.target.value })} />}</FormField>
+                  )}
+                  <FormField label={textLabel} required={textRequired}>
+                    {(control) => <Textarea {...control} rows={4} value={destination[textField]} onChange={(event) => updateDestination(destination.key, { [textField]: event.target.value })} />}
+                  </FormField>
+                  {destination.platform === "th" && destination.contentType === "Poll" && (
+                    <FormField label="Poll options" required hint="2–4 options, up to 25 characters each. Press Enter after each one.">
+                      {(control) => <TagInput {...control} value={(destination.pollOptions || []).filter(Boolean)} onChange={(pollOptions) => updateDestination(destination.key, { pollOptions })} max={4} maxLength={25} separators={[]} placeholder="Add an option" />}
+                    </FormField>
+                  )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <FormField label="Date" required>{(control) => <DatePicker {...control} value={destination.date} onChange={(date) => updateDestination(destination.key, { date })} />}</FormField>
+                    <FormField label="Time" required hint={timeZoneName()}>{(control) => <Input {...control} type="time" value={destination.time} onChange={(event) => updateDestination(destination.key, { time: event.target.value })} />}</FormField>
+                  </div>
+                  {destination.platform === "th" && (
+                    <details className="group rounded-md border border-border bg-panel px-3 py-2 [&[open]]:pb-3">
+                      <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
+                        <MessageSquareReply className="size-4" aria-hidden="true" />Replies and threading
+                        {(replies.length > 0 || destination.replyToPostId || destination.replyToId) && <span className="ml-auto text-xs text-foreground">{replies.length ? `${replies.length} ${replies.length === 1 ? "reply" : "replies"}` : "Reply"}</span>}
+                      </summary>
+                      <div className="mt-3 grid gap-4">
+                        <FormField label="Post this as a reply to" hint={destination.replyToPostId || destination.replyToId ? "The parent must be published first." : "Optional."}>
+                          {(control) => <ReplyTargetPicker {...control} posts={threadsParents} label={parentLabel} value={destination.replyToPostId || ""} externalId={destination.replyToId || ""}
+                            onChange={(replyToPostId, replyToId) => updateDestination(destination.key, { replyToPostId, replyToId })} />}
+                        </FormField>
+                        <div className="grid gap-2">
+                          <Label>Replies to this post</Label>
                           {replies.map((reply, index) => (
-                            <div className="thread-reply" key={index}>
-                              <div className="thread-reply-head"><strong>Reply {index + 1}</strong>
-                                <button type="button" className="btn-secondary btn-mini" onClick={() => updateDestination(destination.key, { replies: replies.filter((_, i) => i !== index) })}>Remove</button>
+                            <div className="row-enter grid gap-3 rounded-md border border-border p-3" key={index}>
+                              <div className="flex items-center justify-between text-xs font-semibold">Reply {index + 1}
+                                <Button type="button" variant="ghost" size="icon-sm" className="delete-dip" aria-label={`Remove reply ${index + 1}`} onClick={() => updateDestination(destination.key, { replies: replies.filter((_, i) => i !== index) })}><Trash2 aria-hidden="true" /></Button>
                               </div>
-                              <textarea aria-label={`Reply ${index + 1} text`} value={reply.content} placeholder="Reply text"
-                                onChange={(event) => setReply(index, { content: event.target.value })} />
-                              <div className="destination-schedule">
-                                <div><label>Date *</label><input type="date" aria-label={`Reply ${index + 1} date`} value={reply.date} onChange={(event) => setReply(index, { date: event.target.value })} /></div>
-                                <div><label>Time *</label><input type="time" aria-label={`Reply ${index + 1} time`} value={reply.time} onChange={(event) => setReply(index, { time: event.target.value })} /></div>
+                              <Textarea aria-label={`Reply ${index + 1} text`} rows={2} value={reply.content} placeholder="Reply text" onChange={(event) => setReply(index, { content: event.target.value })} />
+                              <div className="grid gap-3 sm:grid-cols-2">
+                                <DatePicker aria-label={`Reply ${index + 1} date`} value={reply.date} onChange={(date) => setReply(index, { date })} />
+                                <Input type="time" aria-label={`Reply ${index + 1} time`} value={reply.time} onChange={(event) => setReply(index, { time: event.target.value })} />
                               </div>
                             </div>
                           ))}
-                          <button type="button" className="btn-secondary" onClick={() => updateDestination(destination.key, {
+                          <Button type="button" variant="secondary" size="sm" className="w-fit" onClick={() => updateDestination(destination.key, {
                             replies: [...replies, { content: "", date: replies.at(-1)?.date || destination.date, time: "" }],
-                          })}>Add reply</button>
+                          })}><Plus aria-hidden="true" />Add reply</Button>
                         </div>
-                      )}
-                      {destination.contentType === "Story Video" && capability.limits.storyVideoMaxBytes && (
-                        <small>Story Video limit: {(capability.limits.storyVideoMaxBytes / 1024 / 1024).toFixed(0)} MB</small>
-                      )}
-                      {errors.length > 0 && <ul className="create-errors">{errors.map((error) => <li key={error}>{error}</li>)}</ul>}
-                    </section>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+                      </div>
+                    </details>
+                  )}
+                  {destination.contentType === "Story Video" && capability.limits.storyVideoMaxBytes && (
+                    <p className="text-xs text-subtle">Story video limit: {(capability.limits.storyVideoMaxBytes / 1024 / 1024).toFixed(0)} MB</p>
+                  )}
+                  {errors.length > 0 && <ul role="alert" className="field-error grid list-disc gap-1 pl-5 text-sm text-destructive">{errors.map((error) => <li key={error}>{error}</li>)}</ul>}
+                </section>
+              );
+            })}
+          </div>
+        )}
 
-          {step === "review" && (
-            <div>
-              <h4>Review and confirm</h4>
-              {conflicts.length > 0 && (
-                <div className="create-conflicts"><strong>Duplicate conflicts must be resolved</strong>{conflicts.map((conflict) => <div key={`${conflict.destinationKey}-${conflict.message}`}>{conflict.destinationKey}: {conflict.message}</div>)}</div>
-              )}
-              <div className="review-destinations">
-                {destinations.map((destination) => {
-                  const validation = validateDestination(destination, activeMedia, Date.now(), posts);
-                  const parent = threadsParents.find((post) => post.id === destination.replyToPostId);
-                  const action = validation.scheduledAt ? destinationAction(destination, validation.scheduledAt) : "planner-scheduled";
-                  return (
-                    <section className="review-card" key={destination.key}>
-                      <div className="destination-card-title"><PlatformIcon platform={destination.platform} /><strong>{platformDataMap[destination.platform].name} · {destination.contentType}</strong></div>
-                      {activeMedia && <div className="review-media">{activeMedia.items
-                        ? activeMedia.items.map((image, index) => <img key={`${index}-${image.url}`} src={image.url} alt={`Image ${index + 1}`} />)
-                        : activeMedia.type === "image" ? <img src={activeMedia.url} alt="" /> : <video src={activeMedia.url} preload="metadata" />}</div>}
-                      <p>{previewText(destination)}</p>
-                      {destination.contentType === "Poll" && <p>{pollOptionsText(destination)}</p>}
-                      <dl><div><dt>Date</dt><dd>{destination.date}</dd></div><div><dt>Time</dt><dd>{destination.time}</dd></div><div><dt>Action</dt><dd>{destinationActionLabel(action)}</dd></div>
-                        {(parent || destination.replyToId) && <div><dt>Reply to</dt><dd>{parent ? parentLabel(parent) : `Threads post ${destination.replyToId}`}</dd></div>}
-                        {(destination.replies || []).map((reply, index) => <div key={index}><dt>Reply {index + 1}</dt><dd>{reply.date} {reply.time} · {reply.content}</dd></div>)}</dl>
-                    </section>
-                  );
-                })}
+        {step === "review" && (
+          <div className="step-panel grid gap-3">
+            {conflicts.length > 0 && (
+              <div role="alert" className="field-error rounded-lg border border-[var(--status-failed-border)] bg-destructive-surface p-3 text-sm text-destructive">
+                <p className="font-semibold">Fix these duplicates first</p>
+                <ul className="mt-1 list-disc pl-5">{conflicts.map((conflict) => <li key={`${conflict.destinationKey}-${conflict.message}`}>{conflict.message}</li>)}</ul>
               </div>
-            </div>
-          )}
+            )}
+            <p className="text-sm text-muted-foreground">Nothing is saved until you schedule. Times are in {timeZoneName()}.</p>
+            {destinations.map((destination) => {
+              const validation = validateDestination(destination, activeMedia, Date.now(), posts);
+              const parent = threadsParents.find((post) => post.id === destination.replyToPostId);
+              const action = validation.scheduledAt ? destinationAction(destination, validation.scheduledAt) : "planner-scheduled";
+              return (
+                <section className="flex min-w-0 gap-4 rounded-lg border border-border bg-panel-alt p-4" key={destination.key}>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="mb-2 flex min-w-0 items-center gap-2 text-sm font-bold"><PlatformIcon platform={destination.platform} /><span className="truncate">{platformDataMap[destination.platform].name} · {destination.contentType}</span></h3>
+                    <p className="line-clamp-4 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{previewText(destination)}</p>
+                    {destination.contentType === "Poll" && <p className="mt-1 text-sm text-muted-foreground">{pollOptionsText(destination)}</p>}
+                    <dl className="mt-3 grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+                      <dt className="text-muted-foreground">When</dt><dd>{formatDate(destination.date)}, {formatTime(destination.time)}</dd>
+                      <dt className="text-muted-foreground">How</dt><dd>{destinationActionLabel(action)}</dd>
+                      {(parent || destination.replyToId) && <><dt className="text-muted-foreground">Reply to</dt><dd className="truncate">{parent ? parentLabel(parent) : `Threads post ${destination.replyToId}`}</dd></>}
+                      {(destination.replies || []).map((reply, index) => <React.Fragment key={index}><dt className="text-muted-foreground">Reply {index + 1}</dt><dd className="truncate">{formatDate(reply.date, { short: true })} {formatTime(reply.time)} · {reply.content}</dd></React.Fragment>)}
+                    </dl>
+                  </div>
+                  {activeMedia && <div className="flex shrink-0 flex-col gap-1">{activeMedia.items
+                    ? activeMedia.items.slice(0, 3).map((image, index) => <img key={`${index}-${image.url}`} src={image.url} alt={`Image ${index + 1}`} className="h-12 w-16 rounded-md bg-black object-cover" />)
+                    : activeMedia.type === "image" ? <img src={activeMedia.url} alt="" className="h-16 w-20 rounded-md bg-black object-cover" /> : <video src={activeMedia.url} preload="metadata" className="h-16 w-20 rounded-md bg-black object-cover" />}</div>}
+                </section>
+              );
+            })}
+          </div>
+        )}
 
-          {step === "results" && (
-            <div>
-              <h4>{processing ? "Processing destinations" : "Create Post complete"}</h4>
-              <div className="result-summary"><strong>Successful: {successful}</strong><strong>Failed: {failed}</strong></div>
-              <div className="create-results">
-                {results.map((result) => {
-                  const destination = destinations.find((item) => item.key === result.destinationKey)!;
-                  return (
-                    <div className={`create-result ${result.state}`} key={result.destinationKey}>
-                      <PlatformIcon platform={destination.platform} />
-                      <div><strong>{platformDataMap[destination.platform].name} · {destination.contentType}</strong><span>{result.message}</span>{result.error && <small>{result.error}</small>}{result.postId && <small>Planner post: {result.postId}</small>}</div>
-                      <span className="result-state">{result.state === "processing" ? "…" : result.state === "success" ? "✓" : result.state === "failed" ? "!" : "·"}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+        {step === "results" && (
+          <ProcessResults processing={processing} rows={results.map((result) => {
+            const destination = destinations.find((item) => item.key === result.destinationKey)!;
+            return { key: result.destinationKey, platform: destination.platform, title: `${platformDataMap[destination.platform].name} · ${destination.contentType}`, result };
+          })} />
+        )}
       </DialogBody>
 
       <DialogFooter className="justify-between">

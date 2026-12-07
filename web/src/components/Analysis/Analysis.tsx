@@ -1,6 +1,11 @@
 import React, { useMemo, useState } from "react";
 import type { Post } from "../../types/post";
 import { PlatformIcon, platformDataMap } from "../common/PlatformIcon";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/app/FormField";
+import { DatePicker } from "@/components/app/DatePicker";
 import { ANALYSIS_PLATFORMS, MIN_COHORT_SIZE, averageGroups, cohortKey, cohorts, engagement, engagementRate, filterAnalysisPosts, metric, performanceIndex, postPreview, postUrl, publicationParts, sortPosts, summarize, timeline } from "../../lib/analysis";
 import type { ChartPoint, Filters, Range, Sort } from "../../lib/analysis";
 
@@ -86,11 +91,29 @@ export function Analysis({ posts }: { posts: Post[] }) {
   const pageCount = Math.max(1, Math.ceil(sorted.length / 25)), currentPage = Math.min(page, pageCount);
   return <div className="analysis-dashboard">
     <div className="metrics-head"><div className="metrics-head-copy"><h2>Content Analysis</h2><p>Current cumulative performance, grouped by actual publication date.</p></div></div>
-    <div className="analysis-filters">
-      <label>Platform<select value={filters.platform} onChange={e => setFilter({ platform: e.target.value as Filters["platform"], contentType: "all" })}><option value="all">All Platforms</option>{ANALYSIS_PLATFORMS.map(p => <option key={p} value={p}>{platformName(p)}</option>)}</select></label>
-      <label>Date range<select value={filters.range} onChange={e => setFilter({ range: e.target.value as Range })}>{[["7d", "7D"], ["30d", "30D"], ["90d", "90D"], ["all", "All"], ["custom", "Custom"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label>Content Type<select value={filters.contentType} onChange={e => setFilter({ contentType: e.target.value })}><option value="all">All</option>{types.map(t => <option key={t} value={t}>{t}</option>)}</select></label>
-      {filters.range === "custom" && <><label>From<input type="date" value={filters.start} max={filters.end} onChange={e => setFilter({ start: e.target.value })} /></label><label>To<input type="date" value={filters.end} min={filters.start} onChange={e => setFilter({ end: e.target.value })} /></label></>}
+    <div className="mb-3 flex flex-wrap items-end gap-3">
+      <FormField label="Platform" className="min-w-40 flex-1 sm:flex-none">{(control) => (
+        <Select value={filters.platform} onValueChange={(value) => setFilter({ platform: value as Filters["platform"], contentType: "all" })}>
+          <SelectTrigger {...control}><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="all">All platforms</SelectItem>{ANALYSIS_PLATFORMS.map((p) => <SelectItem key={p} value={p}><PlatformIcon platform={p} />{platformName(p)}</SelectItem>)}</SelectContent>
+        </Select>
+      )}</FormField>
+      <FormField label="Type" className="min-w-36 flex-1 sm:flex-none">{(control) => (
+        <Select value={filters.contentType} onValueChange={(value) => setFilter({ contentType: value })}>
+          <SelectTrigger {...control}><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="all">All types</SelectItem>{types.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+        </Select>
+      )}</FormField>
+      <div className="grid gap-1.5">
+        <Label id="analysis-range">Published</Label>
+        <ToggleGroup type="single" aria-labelledby="analysis-range" value={filters.range} onValueChange={(value) => value && setFilter({ range: value as Range })}>
+          {([["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"], ["all", "All time"], ["custom", "Custom"]] as const).map(([value, label]) => <ToggleGroupItem key={value} value={value}>{label}</ToggleGroupItem>)}
+        </ToggleGroup>
+      </div>
+      {filters.range === "custom" && <>
+        <FormField label="From" className="w-44">{(control) => <DatePicker {...control} value={filters.start} max={filters.end} onChange={(start) => setFilter({ start })} />}</FormField>
+        <FormField label="To" className="w-44">{(control) => <DatePicker {...control} value={filters.end} min={filters.start} onChange={(end) => setFilter({ end })} />}</FormField>
+      </>}
     </div>
     <p className="analysis-note">{summary.count} published posts · {timeZone} · Averages exclude unavailable metrics. N/A means unavailable or an undefined calculation; reported zero remains 0.{summary.partial && " Engagement includes available metrics only; missing metrics are not counted as zero."}</p>
     <div className="analysis-kpis">{cards.map(([label, value, note]) => <div className="kpi-card" key={label}><div className="kpi-label">{label}</div><div className="kpi-value">{value}</div><div className="kpi-sub">{note}</div></div>)}</div>
@@ -106,7 +129,7 @@ export function Analysis({ posts }: { posts: Post[] }) {
       <section className="chart-card"><h3>Top Posts</h3><p className="chart-subtitle">Ranked by current views within this selection.</p><ol className="analysis-top">{sortPosts(pool, "views", indices).slice(0, 5).map(p => <li key={p.id}><div>{preview(p)}<small><PlatformIcon platform={p.platform} /> {platformName(p.platform)} · {p.contentType}</small></div><strong>{number(metric(p, "views"))}<small>views</small></strong></li>)}</ol>{!pool.length && <p className="analysis-empty-chart">No posts to rank.</p>}</section>
     </div>
     <section className="chart-card"><h3>Platform + Content Type</h3><p className="chart-subtitle">Cohorts use the same filters. Engagement averages include available metrics{summary.partial ? " · partial coverage" : ""}.</p><div className="analysis-table-wrap"><table className="analysis-table"><thead><tr>{["Platform", "Content Type", "Posts", "Total Views", "Avg Views", "Median Views", "Avg Engagement", "Engagement Rate"].map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{groups.map(g => <tr key={g.key}><td>{platformName(g.platform)}</td><td>{g.contentType}</td><td>{g.count}</td><td>{number(g.views.total)}</td><td>{number(g.avgViews, 1)}</td><td>{number(g.medianViews, 1)}</td><td>{number(g.avgEngagement, 1)}{g.partial && <small className="analysis-partial">partial</small>}</td><td>{percent(g.rate)}{g.partial && <small className="analysis-partial">partial</small>}</td></tr>)}</tbody></table></div>{!groups.length && <p className="analysis-empty-chart">No cohorts in this selection.</p>}</section>
-    <section className="chart-card analysis-detail"><div className="analysis-table-head"><h3>Post Performance</h3><label>Sort by <select value={sort} onChange={e => { setSort(e.target.value as Sort); setPage(1); }}>{SORT_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label></div><p className="chart-subtitle">Performance Index = views / cohort median. Requires {MIN_COHORT_SIZE}+ posts with view data and a nonzero median. N/A sorts after numeric values.</p>
+    <section className="chart-card analysis-detail"><div className="analysis-table-head"><h3>Post Performance</h3><Select value={sort} onValueChange={(value) => { setSort(value as Sort); setPage(1); }}><SelectTrigger aria-label="Sort posts by" size="sm" className="w-auto min-w-48"><span className="text-muted-foreground">Sort:</span><SelectValue /></SelectTrigger><SelectContent>{SORT_OPTIONS.map(([key, label]) => <SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select></div><p className="chart-subtitle">Performance Index = views / cohort median. Requires {MIN_COHORT_SIZE}+ posts with view data and a nonzero median. N/A sorts after numeric values.</p>
       <div className="analysis-table-wrap"><table className="analysis-table analysis-post-table"><thead><tr>{["Post", "Platform", "Content Type", "Published At", "Views", likesLabel, "Comments", "Shares", "Engagement Rate", "Performance Index"].map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{sorted.slice((currentPage - 1) * 25, currentPage * 25).map(p => {
         const index = indices.get(p.id) ?? null, partial = (["likes", "comments", "shares"] as const).some(k => metric(p, k) === null);
         return <tr key={p.id}><td>{preview(p)}</td><td><PlatformIcon platform={p.platform} /> {platformName(p.platform)}</td><td>{p.contentType || "Other"}</td><td>{formatDate(p.publishedAt!)}</td><td>{number(metric(p, "views"))}</td><td>{number(metric(p, "likes"))}</td><td>{number(metric(p, "comments"))}</td><td>{number(metric(p, "shares"))}</td><td>{percent(engagementRate(engagement(p), metric(p, "views")))}{partial && <small className="analysis-partial">partial</small>}</td><td title={index === null ? `Requires ${MIN_COHORT_SIZE} posts with views and a nonzero cohort median` : "Relative to this filtered platform + content type cohort"}>{index === null ? "N/A" : `${number(index, 2)}x`}</td></tr>;

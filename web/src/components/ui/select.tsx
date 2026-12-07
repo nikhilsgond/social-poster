@@ -17,7 +17,7 @@ const SelectTrigger = React.forwardRef<
     className={cn(
       "flex w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-panel-alt px-3 text-left text-sm text-foreground transition-[border-color,box-shadow] duration-micro outline-none pointer-coarse:h-11",
       "data-[placeholder]:text-subtle focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-50",
-      "[&>span]:min-w-0 [&>span]:truncate [&_svg]:shrink-0",
+      "[&>span]:flex [&>span]:min-w-0 [&>span]:items-center [&>span]:gap-2 [&>span]:truncate [&_svg]:shrink-0",
       size === "sm" ? "h-9" : "h-10",
       className,
     )}

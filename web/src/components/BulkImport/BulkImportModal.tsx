@@ -18,6 +18,11 @@ import { platformDataMap } from "../common/PlatformIcon";
 import { DialogBody, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useRequestClose } from "@/components/app/FormDialog";
+import { FileUp, RotateCcw } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TruncatedText } from "@/components/app/TruncatedText";
+import { ProcessResults } from "@/components/CreatePost/ProcessResults";
 
 interface BulkImportModalProps {
   posts: Post[];
@@ -127,80 +132,66 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
   const dirty = phase !== "results" && jsonText !== BULK_JSON_TEMPLATE;
   React.useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
-  const successful = results.filter((result) => result.state === "success").length;
-  const failed = results.filter((result) => result.state === "failed").length;
 
   return (
     <>
-      <DialogBody className="create-body bulk-json-body">
-          {phase === "input" && (
-            <div>
-              <h4>JSON input</h4>
-              <p className="create-help">Use schemaVersion 1 and public media URLs. JSON media entries do not upload local files.</p>
-              <div className="bulk-json-input-tools">
-                <button type="button" className="btn-secondary btn-mini" onClick={() => fileInputRef.current?.click()}>Load .json file</button>
-                <button type="button" className="btn-secondary btn-mini" onClick={() => updateJson(BULK_JSON_TEMPLATE)}>Reset example</button>
-                <input ref={fileInputRef} type="file" accept=".json,application/json" hidden onChange={(event) => readJsonFile(event.target.files?.[0])} />
-              </div>
-              <textarea className="json-code bulk-json-editor" value={jsonText} onChange={(event) => updateJson(event.target.value)} spellCheck={false} aria-label="Bulk scheduling JSON" />
-              <details className="bulk-json-schema-help">
-                <summary>Schema fields</summary>
-                <p>Root: <code>schemaVersion</code>, <code>posts</code>. Post: <code>platform</code>, <code>contentType</code>, optional <code>mediaUrl</code> (single image/video), <code>mediaUrls</code> (Facebook Multiple Images or Instagram/Threads Carousel, at least two image URLs in order), relevant text fields, <code>date</code>, and <code>time</code>. Threads only: <code>pollOptions</code> (Poll, 2-4 options of up to 25 characters), <code>replies</code> (array of <code>{"{"} content, time, date? {"}"}</code> scheduled with the post; date defaults to the post's) and one reply target: <code>replyToRow</code> (an earlier row in this file), <code>replyToPostId</code> (planner post) or <code>replyToId</code> (Threads post ID). Unknown fields are rejected.</p>
-              </details>
+      <DialogBody>
+        {phase === "input" && (
+          <div className="step-panel grid gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}><FileUp aria-hidden="true" />Load .json file</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => updateJson(BULK_JSON_TEMPLATE)}><RotateCcw aria-hidden="true" />Reset example</Button>
+              <input ref={fileInputRef} type="file" accept=".json,application/json" hidden onChange={(event) => readJsonFile(event.target.files?.[0])} />
+              <p className="ml-auto text-xs text-subtle">schemaVersion 1 · up to {MAX_BULK_JSON_POSTS} posts · public media URLs only</p>
             </div>
-          )}
+            <Textarea className="min-h-80 font-mono text-xs leading-relaxed [tab-size:2]" value={jsonText} onChange={(event) => updateJson(event.target.value)} spellCheck={false} aria-label="Bulk scheduling JSON" />
+            <details className="rounded-md border border-border px-3 py-2 text-xs text-muted-foreground">
+              <summary className="cursor-pointer text-sm font-semibold text-foreground">Field reference</summary>
+              <p className="mt-2 leading-relaxed">Root: <code>schemaVersion</code>, <code>posts</code>. Each post: <code>platform</code>, <code>contentType</code>, the text fields for that platform, <code>date</code>, <code>time</code>, and optionally <code>mediaUrl</code> (one image or video) or <code>mediaUrls</code> (Facebook multiple images, Instagram or Threads carousel: two or more image URLs in order). Threads only: <code>pollOptions</code> (2–4 options, up to 25 characters), <code>replies</code> (<code>{"{"} content, time, date? {"}"}</code>, date defaults to the post's) and one reply target: <code>replyToRow</code> (an earlier row), <code>replyToPostId</code> (planner post) or <code>replyToId</code> (Threads post ID). Unknown fields are rejected.</p>
+            </details>
+          </div>
+        )}
 
-          {phase === "preview" && validation && (
-            <div>
-              <h4>Validation preview</h4>
-              <p className="create-help">No planner records have been created. Correct every blocking error before confirmation.</p>
-              {validation.rootErrors.length > 0 && <div className="create-errors">{validation.rootErrors.map((error) => <div key={error}>{error}</div>)}</div>}
-              <div className="bulk-preview-scroll">
-                <table className="preview-table bulk-preview-table">
-                  <thead><tr><th>Row</th><th>Platform</th><th>Type</th><th>Media</th><th>Title / content</th><th>Date</th><th>Time</th><th>Action</th><th>Status</th></tr></thead>
-                  <tbody>
-                    {validation.rows.map((row) => (
-                      <tr key={row.row} className={row.errors.length ? "bulk-row-invalid" : "bulk-row-valid"}>
-                        <td className="num">{row.row}</td>
-                        <td>{row.destination ? platformDataMap[row.destination.platform].name : row.values.platform || "—"}</td>
-                        <td>{row.destination?.contentType || row.values.contentType || "—"}{row.replyToRow ? ` · reply to row ${row.replyToRow}` : row.destination?.replyToPostId || row.destination?.replyToId ? " · reply" : ""}</td>
-                        <td>{mediaLabel(row)}</td>
-                        <td><span className="bulk-preview-text" title={rowText(row)}>{rowText(row)}</span></td>
-                        <td>{row.values.date || "—"}</td>
-                        <td>{row.values.time || "—"}</td>
-                        <td>{row.action ? destinationActionLabel(row.action) : "—"}</td>
-                        <td>
-                          <strong className={row.errors.length ? "bulk-status-error" : "bulk-status-ready"}>{row.errors.length ? "Error" : "Ready"}</strong>
-                          {row.errors.map((error) => <small className="bulk-row-message" key={error}>{error}</small>)}
-                          {row.warnings.map((warning) => <small className="bulk-row-warning" key={warning}>{warning}</small>)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+        {phase === "preview" && validation && (
+          <div className="step-panel grid gap-3">
+            <p className="text-sm text-muted-foreground">Nothing is saved yet. {validation.valid ? "Everything checks out." : "Fix every error, then validate again."}</p>
+            {validation.rootErrors.length > 0 && <ul role="alert" className="field-error list-disc rounded-lg border border-[var(--status-failed-border)] bg-destructive-surface py-2 pl-8 pr-3 text-sm text-destructive">{validation.rootErrors.map((error) => <li key={error}>{error}</li>)}</ul>}
+            <Table wrapperClassName="max-h-[50dvh] overflow-y-auto" className="min-w-[960px] table-fixed text-xs">
+              <colgroup><col className="w-12" /><col className="w-24" /><col className="w-32" /><col className="w-28" /><col /><col className="w-24" /><col className="w-16" /><col className="w-36" /><col className="w-56" /></colgroup>
+              <TableHeader className="sticky top-0 z-sticky">
+                <TableRow className="hover:bg-transparent"><TableHead>Row</TableHead><TableHead>Platform</TableHead><TableHead>Type</TableHead><TableHead>Media</TableHead><TableHead>Text</TableHead><TableHead>Date</TableHead><TableHead>Time</TableHead><TableHead>Action</TableHead><TableHead>Status</TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
+                {validation.rows.map((row) => (
+                  <TableRow key={row.row} className={row.errors.length ? "bg-destructive-surface/40" : undefined}>
+                    <TableCell className="tabular-nums">{row.row}</TableCell>
+                    <TableCell className="truncate">{row.destination ? platformDataMap[row.destination.platform].name : row.values.platform || "—"}</TableCell>
+                    <TableCell className="truncate">{row.destination?.contentType || row.values.contentType || "—"}{row.replyToRow ? ` · reply to row ${row.replyToRow}` : row.destination?.replyToPostId || row.destination?.replyToId ? " · reply" : ""}</TableCell>
+                    <TableCell className="truncate">{mediaLabel(row)}</TableCell>
+                    <TableCell><TruncatedText text={rowText(row)} /></TableCell>
+                    <TableCell className="whitespace-nowrap tabular-nums">{row.values.date || "—"}</TableCell>
+                    <TableCell className="tabular-nums">{row.values.time || "—"}</TableCell>
+                    <TableCell className="truncate">{row.action ? destinationActionLabel(row.action) : "—"}</TableCell>
+                    <TableCell>
+                      <span className={row.errors.length ? "font-semibold text-destructive" : "font-semibold text-success"}>{row.errors.length ? "Error" : "Ready"}</span>
+                      {row.errors.map((error) => <span className="block text-destructive [overflow-wrap:anywhere]" key={error}>{error}</span>)}
+                      {row.warnings.map((warning) => <span className="block text-warning [overflow-wrap:anywhere]" key={warning}>{warning}</span>)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
 
-          {phase === "results" && validation && (
-            <div>
-              <h4>{processing ? "Processing posts" : "Bulk scheduling results"}</h4>
-              <p className="create-help">Each entry is processed independently. A failed entry does not roll back successful entries.</p>
-              <div className="result-summary"><span>Successful: <strong>{successful}</strong></span><span>Failed: <strong>{failed}</strong></span></div>
-              <div className="create-results">
-                {validation.rows.map((row) => {
-                  const result = results.find((item) => item.destinationKey === row.destination?.key);
-                  return (
-                    <div key={row.row} className={`create-result ${result?.state || "queued"}`}>
-                      <span className="result-state">{result?.state === "success" ? "✓" : result?.state === "failed" ? "!" : result?.state === "processing" ? "…" : "·"}</span>
-                      <div><strong>Row {row.row} · {row.destination ? platformDataMap[row.destination.platform].name : row.values.platform}</strong><span>{row.destination?.contentType || row.values.contentType}</span><small>{result?.message || "Pending"}</small>{result?.error && <small>{result.error}</small>}</div>
-                      <strong>{result?.state === "queued" ? "Pending" : result?.state === "processing" ? "Processing" : result?.state === "success" ? "Success" : "Failed"}</strong>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+        {phase === "results" && validation && (
+          <ProcessResults processing={processing} rows={validation.rows.map((row) => ({
+            key: String(row.row),
+            platform: row.destination?.platform,
+            title: `Row ${row.row} · ${row.destination ? platformDataMap[row.destination.platform].name : row.values.platform} · ${row.destination?.contentType || row.values.contentType}`,
+            result: results.find((item) => item.destinationKey === row.destination?.key),
+          }))} />
+        )}
       </DialogBody>
 
       <DialogFooter className="justify-between">

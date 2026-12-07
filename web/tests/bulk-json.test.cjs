@@ -137,6 +137,10 @@ test("previews and progressively processes all 100 rows, preserving independent 
     "@/components/ui/button": { Button: "button" },
     "@/components/ui/dialog": { DialogBody: "div", DialogFooter: "div" },
     "@/components/app/FormDialog": { useRequestClose: () => () => {} },
+    "@/components/ui/textarea": { Textarea: "textarea" },
+    "@/components/ui/table": { Table: "table", TableHeader: "thead", TableBody: "tbody", TableRow: "tr", TableHead: "th", TableCell: "td" },
+    "@/components/app/TruncatedText": { TruncatedText: "span" },
+    "@/components/CreatePost/ProcessResults": { ProcessResults: "ProcessResults" },
   })("../src/components/BulkImport/BulkImportModal.tsx");
   let tree;
   const created = [];
@@ -164,22 +168,23 @@ test("previews and progressively processes all 100 rows, preserving independent 
   assert.equal(button("Schedule 100 posts").props.disabled, false);
   const pending = button("Schedule 100 posts").props.onClick();
   render();
-  let results = nodes(tree, (node) => node.props.className === "create-results")[0].props.children;
+  const resultRows = () => nodes(tree, (node) => node.type === "ProcessResults")[0].props.rows;
+  let results = resultRows();
   assert.equal(results.length, 100);
-  assert.equal(results[0].props.className, "create-result processing");
-  assert.equal(results[99].props.className, "create-result queued");
+  assert.equal(results[0].result.state, "processing");
+  assert.equal(results[99].result.state, "queued");
   releaseFirst();
   await pending;
   render();
-  results = nodes(tree, (node) => node.props.className === "create-results")[0].props.children;
+  results = resultRows();
   assert.equal(created.length, 100);
   assert.deepEqual(created.map((post) => post.content), Array.from({ length: 100 }, (_, index) => `Unique post ${index}`));
   assert.ok(created.every((post) => post.status === "scheduled" && post.scheduledAt));
   assert.equal(results.length, 100);
-  assert.equal(results[56].props.className, "create-result failed");
-  assert.equal(results[87].props.className, "create-result failed");
-  assert.equal(results[99].props.className, "create-result success");
-  assert.match(text(tree), /Successful: 98Failed: 2/);
+  assert.equal(results[56].result.state, "failed");
+  assert.equal(results[87].result.state, "failed");
+  assert.equal(results[99].result.state, "success");
+  assert.equal(results.filter((row) => row.result.state === "success").length, 98);
   assert.deepEqual(processingFlags, [true, false]);
   assert.ok(button("Done"));
 });
@@ -302,6 +307,8 @@ test("Create Post multi-image input uploads in selection order, previews, remove
   try {
     const jsx = (type, props) => ({ type, props });
     const { MultipleImagesSource } = loader({ react, "react/jsx-runtime": { jsx, jsxs: jsx },
+      "@/components/ui/button": { Button: "button" },
+      "@/components/app/TruncatedText": { TruncatedText: "span" },
       "../../lib/cloudinary": {
         isImageFile: (file) => file.type.startsWith("image/"), validateMediaFile: () => ({ valid: true }),
         async uploadMediaFile(file) { uploads.push(file.name); return { secure_url: `https://cdn.example/${file.name}`, public_id: file.name }; },
@@ -323,7 +330,7 @@ test("Create Post multi-image input uploads in selection order, previews, remove
     assert.deepEqual(uploads, ["third.jpg", "first.jpg", "second.jpg"]);
     assert.deepEqual(Array.from(images, (image) => image.url), uploads.map((name) => `https://cdn.example/${name}`));
     assert.equal(nodes(tree, (node) => node.type === "img").length, 3);
-    nodes(tree, (node) => node.type === "button" && text(node) === "Remove image 2")[0].props.onClick();
+    nodes(tree, (node) => node.type === "button" && node.props["aria-label"] === "Remove image 2")[0].props.onClick();
     render();
     assert.deepEqual(Array.from(images, (image) => image.url), ["https://cdn.example/third.jpg", "https://cdn.example/second.jpg"]);
     assert.deepEqual(revoked, ["blob:third.jpg", "blob:first.jpg", "blob:second.jpg"]);
