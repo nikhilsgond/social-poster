@@ -89,6 +89,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
     onProcessingChange?.(true);
     setPhase("results");
     setResults(processable.map((row) => ({ destinationKey: row.destination.key, state: "queued", message: "Pending" })));
+    const createdIds = new Map<number, string>(); // JSON row -> planner post ID, for replyToRow
 
     for (const row of processable) {
       const key = row.destination.key;
@@ -96,8 +97,11 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
         ? { ...result, state: "processing", message: "Creating planner record…" }
         : result));
       try {
-        const post = destinationToPost(row.destination, row.media);
+        const parentId = row.replyToRow ? createdIds.get(row.replyToRow) : undefined;
+        if (row.replyToRow && !parentId) throw new Error(`Reply parent row ${row.replyToRow} was not created.`);
+        const post = destinationToPost(parentId ? { ...row.destination, replyToPostId: parentId } : row.destination, row.media);
         const outcome = await onCreate(post);
+        createdIds.set(row.row, outcome.post.id);
         if (outcome.nativeAttempted && !outcome.nativeSucceeded) {
           setResults((current) => current.map((result) => result.destinationKey === key
             ? { ...result, state: "failed", message: "Planner record created; native submission failed", postId: outcome.post.id, error: sanitizeProcessError(outcome.error) }
@@ -147,7 +151,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
               <textarea className="json-code bulk-json-editor" value={jsonText} onChange={(event) => updateJson(event.target.value)} spellCheck={false} aria-label="Bulk scheduling JSON" />
               <details className="bulk-json-schema-help">
                 <summary>Schema fields</summary>
-                <p>Root: <code>schemaVersion</code>, <code>posts</code>. Post: <code>platform</code>, <code>contentType</code>, optional <code>mediaUrl</code> (single image/video), <code>mediaUrls</code> (Facebook Multiple Images only, at least two image URLs in order), relevant text fields, <code>date</code>, and <code>time</code>. Unknown fields are rejected.</p>
+                <p>Root: <code>schemaVersion</code>, <code>posts</code>. Post: <code>platform</code>, <code>contentType</code>, optional <code>mediaUrl</code> (single image/video), <code>mediaUrls</code> (Facebook Multiple Images or Instagram/Threads Carousel, at least two image URLs in order), relevant text fields, <code>date</code>, and <code>time</code>. Threads only: <code>pollOptions</code> (Poll, 2-4 options of up to 25 characters), <code>replies</code> (array of <code>{"{"} content, time, date? {"}"}</code> scheduled with the post; date defaults to the post's) and one reply target: <code>replyToRow</code> (an earlier row in this file), <code>replyToPostId</code> (planner post) or <code>replyToId</code> (Threads post ID). Unknown fields are rejected.</p>
               </details>
             </div>
           )}
@@ -165,7 +169,7 @@ export const BulkImportModal: React.FC<BulkImportModalProps> = ({
                       <tr key={row.row} className={row.errors.length ? "bulk-row-invalid" : "bulk-row-valid"}>
                         <td className="num">{row.row}</td>
                         <td>{row.destination ? platformDataMap[row.destination.platform].name : row.values.platform || "—"}</td>
-                        <td>{row.destination?.contentType || row.values.contentType || "—"}</td>
+                        <td>{row.destination?.contentType || row.values.contentType || "—"}{row.replyToRow ? ` · reply to row ${row.replyToRow}` : row.destination?.replyToPostId || row.destination?.replyToId ? " · reply" : ""}</td>
                         <td>{mediaLabel(row)}</td>
                         <td><span className="bulk-preview-text" title={rowText(row)}>{rowText(row)}</span></td>
                         <td>{row.values.date || "—"}</td>

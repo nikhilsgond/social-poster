@@ -22,6 +22,7 @@ export const MAX_BULK_JSON_POSTS = 100;
 const ROOT_FIELDS = new Set(["schemaVersion", "posts"]);
 const POST_FIELDS = new Set([
   "platform", "contentType", "mediaUrl", "mediaUrls", "title", "caption", "content", "description", "date", "time",
+  "pollOptions", "replyToId", "replyToPostId", "replyToRow", "replies",
 ]);
 
 export const BULK_JSON_TEMPLATE = JSON.stringify({
@@ -41,6 +42,17 @@ export const BULK_JSON_TEMPLATE = JSON.stringify({
       content: "Launch day",
       date: "2026-10-01",
       time: "10:00",
+    },
+    {
+      platform: "th",
+      contentType: "Poll",
+      content: "What should we build next?",
+      pollOptions: ["Replies", "Polls", "Carousels"],
+      date: "2026-10-01",
+      time: "11:00",
+      replies: [
+        { content: "Vote above, results Friday.", time: "11:05" },
+      ],
     },
   ],
 }, null, 2);
@@ -64,6 +76,9 @@ export interface BulkJsonPreviewRow {
   errors: string[];
   warnings: string[];
   action?: DestinationAction;
+  scheduledAt?: string;
+  /** 1-based row in the same JSON this Threads post replies to. */
+  replyToRow?: number;
 }
 
 export interface BulkJsonValidationResult {
@@ -132,13 +147,23 @@ export async function validateBulkJson(
     return { rootErrors, rows, valid: false };
   }
   if (parsed.posts.length === 0) rootErrors.push("posts must contain at least one entry.");
-  if (parsed.posts.length > MAX_BULK_JSON_POSTS) {
+  // Nested replies become extra rows after the listed posts, so row numbers
+  // used by replyToRow keep matching the JSON order. Date defaults to the parent's.
+  const originalCount = parsed.posts.length;
+  const entries: unknown[] = [...parsed.posts];
+  parsed.posts.forEach((raw, index) => {
+    if (!isPlainObject(raw) || !Array.isArray(raw.replies)) return;
+    raw.replies.forEach((reply) => entries.push(isPlainObject(reply)
+      ? { platform: raw.platform, contentType: "Text", date: raw.date, ...reply, replyToRow: index + 1 }
+      : reply));
+  });
+  if (entries.length > MAX_BULK_JSON_POSTS) {
     rootErrors.push(`A bulk operation can contain at most ${MAX_BULK_JSON_POSTS} entries.`);
   }
 
   const mediaCache = new Map<string, Promise<CreateMediaSource>>();
-  for (let index = 0; index < parsed.posts.length; index += 1) {
-    const raw = parsed.posts[index];
+  for (let index = 0; index < entries.length; index += 1) {
+    const raw = entries[index];
     const preview: BulkJsonPreviewRow = {
       row: index + 1,
       values: { platform: "", contentType: "", title: "", caption: "", content: "", description: "", date: "", time: "" },
@@ -156,6 +181,12 @@ export async function validateBulkJson(
     }
     const unknownFields = Object.keys(raw).filter((key) => !POST_FIELDS.has(key));
     if (unknownFields.length) preview.errors.push(`Unknown field(s): ${unknownFields.join(", ")}.`);
+    if (raw.replies !== undefined) {
+      if (index >= originalCount) preview.errors.push("A reply cannot have its own replies.");
+      else if (!Array.isArray(raw.replies) || raw.replies.some((reply) => !isPlainObject(reply))) {
+        preview.errors.push("replies must be an array of reply objects.");
+      }
+    }
 
     const platformValue = stringField(raw, "platform", preview.errors);
     const contentTypeValue = stringField(raw, "contentType", preview.errors);
@@ -165,6 +196,25 @@ export async function validateBulkJson(
       if (!Array.isArray(raw.mediaUrls) || raw.mediaUrls.some((item) => typeof item !== "string")) {
         preview.errors.push("mediaUrls must be an array of HTTP/HTTPS URL strings.");
       } else mediaUrls = raw.mediaUrls.map((item: string) => item.trim());
+    }
+    let pollOptions: string[] | undefined;
+    if (raw.pollOptions !== undefined) {
+      if (!Array.isArray(raw.pollOptions) || raw.pollOptions.some((item) => typeof item !== "string")) {
+        preview.errors.push("pollOptions must be an array of strings.");
+      } else pollOptions = raw.pollOptions.map((item: string) => item.trim());
+    }
+    const replyToId = stringField(raw, "replyToId", preview.errors);
+    const replyToPostId = stringField(raw, "replyToPostId", preview.errors);
+    if (raw.replyToRow !== undefined) {
+      if (!Number.isInteger(raw.replyToRow) || (raw.replyToRow as number) < 1) preview.errors.push("replyToRow must be a row number (1, 2, …).");
+      else preview.replyToRow = raw.replyToRow as number;
+    }
+    if ([replyToId, replyToPostId, preview.replyToRow].filter(Boolean).length > 1) {
+      preview.errors.push("Use only one of replyToRow, replyToPostId or replyToId.");
+    }
+    if (preview.replyToRow && platformValue !== "th") preview.errors.push("Scheduled replies are supported only on Threads.");
+    if (replyToPostId && !existingPosts.some((post) => post.id === replyToPostId && post.platform === "th")) {
+      preview.errors.push("replyToPostId must be an existing planner Threads post.");
     }
     const title = stringField(raw, "title", preview.errors);
     const caption = stringField(raw, "caption", preview.errors);
@@ -201,10 +251,10 @@ export async function validateBulkJson(
     if (contentTypeValue !== type.name) {
       preview.warnings.push(`Legacy contentType "${contentTypeValue}" is normalized to "${type.name}".`);
     }
-    if (raw.mediaUrls !== undefined && !(platform === "fb" && type.multipleImages)) {
-      preview.errors.push("mediaUrls is supported only for Facebook Multiple Images.");
+    if (raw.mediaUrls !== undefined && !type.multipleImages) {
+      preview.errors.push("mediaUrls is supported only for Facebook Multiple Images and Instagram/Threads Carousel.");
     }
-    if (type.multipleImages && mediaUrl) preview.errors.push("Multiple Images uses mediaUrls, not mediaUrl.");
+    if (type.multipleImages && mediaUrl) preview.errors.push(`${type.name} uses mediaUrls, not mediaUrl.`);
 
     const destination: DestinationDraft = {
       key: `json-row-${index + 1}`,
@@ -212,6 +262,9 @@ export async function validateBulkJson(
       contentType: type.name,
       mediaType: type.mediaType,
       ...(mediaUrls ? { mediaUrls } : {}),
+      ...(pollOptions ? { pollOptions } : {}),
+      ...(replyToId ? { replyToId } : {}),
+      ...(replyToPostId ? { replyToPostId } : {}),
       title,
       caption,
       content,
@@ -242,7 +295,7 @@ export async function validateBulkJson(
         try {
           const item = await promise;
           items.push(item);
-          if (item.type !== "image") preview.errors.push("Multiple Images cannot contain video URLs.");
+          if (item.type !== "image") preview.errors.push(`${type.name} cannot contain video URLs.`);
         } catch (error) {
           preview.errors.push(error instanceof Error ? error.message : "Image URL could not be verified.");
         }
@@ -264,12 +317,24 @@ export async function validateBulkJson(
       }
     }
 
-    const validation = validateDestination(destination, preview.media, now);
+    const validation = validateDestination(destination, preview.media, now, existingPosts);
     addUnique(preview.errors, validation.errors);
+    preview.scheduledAt = validation.scheduledAt;
     if (validation.scheduledAt && validation.errors.length === 0) {
       preview.action = destinationAction(destination, validation.scheduledAt);
     }
   }
+
+  // Replies to rows in this file: the parent must be an earlier, earlier-scheduled Threads row.
+  rows.forEach((row) => {
+    if (!row.replyToRow) return;
+    const parent = rows[row.replyToRow - 1];
+    if (!parent || row.replyToRow >= row.row) row.errors.push("replyToRow must point to an earlier row.");
+    else if (parent.destination?.platform !== "th") row.errors.push(`Row ${row.replyToRow} is not a Threads post.`);
+    else if (row.scheduledAt && parent.scheduledAt && row.scheduledAt <= parent.scheduledAt) {
+      row.errors.push(`A reply must be scheduled after row ${row.replyToRow}.`);
+    }
+  });
 
   const candidates = rows
     .filter((row): row is BulkJsonPreviewRow & { destination: DestinationDraft } => Boolean(row.destination))
