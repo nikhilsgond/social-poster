@@ -419,11 +419,9 @@ function AppContent() {
 
   // ── Delete Post ──
   const deletePostFn = useCallback(async (id: string) => {
-    const post = posts.find((p) => p.id === id);
     await deletePost(id);
     setSelectionMode(false);
-    toast("Post deleted", `Post by ${platformDataMap[post?.platform || "yt"].name} removed.`, "info");
-  }, [posts, deletePost, toast]);
+  }, [deletePost]);
 
   // ── Bulk Delete ──
   const bulkDelete = useCallback(async () => {
@@ -507,8 +505,7 @@ function AppContent() {
   // ── Drop on Calendar (drag) ──
   const handleCalendarMove = useCallback(async (postId: string, newDate: string) => {
     await movePost(postId, newDate);
-    toast("Post moved", `Post moved to ${newDate}.`, "success");
-  }, [movePost, toast]);
+  }, [movePost]);
 
   // ── Export ──
   const openExport = useCallback(() => {
@@ -1025,7 +1022,6 @@ function AppContent() {
         </section>
       )}
 
-      <div className="toast-stack" aria-live="polite" />
     </div>
   );
 }

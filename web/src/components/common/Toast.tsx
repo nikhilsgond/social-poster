@@ -1,52 +1,26 @@
 // src/components/common/Toast.tsx
-import React, { createContext, useContext, useState, useCallback } from "react";
+// Thin adapter so existing showToast(title, message, type) calls go through Sonner.
+import React from "react";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 
 type ToastType = "success" | "error" | "info" | "warning";
 
-interface Toast {
-  id: number;
-  title: string;
-  message: string;
-  type: ToastType;
+export interface ToastAction { label: string; onClick: () => void }
+
+export function showToast(title: string, message: string, type: ToastType = "info", duration?: number, action?: ToastAction) {
+  const options = { description: message || undefined, duration, action };
+  if (type === "success") toast.success(title, options);
+  else if (type === "error") toast.error(title, { ...options, duration: duration ?? 8000 });
+  else if (type === "warning") toast.warning(title, options);
+  else toast(title, options);
 }
 
-interface ToastContextType {
-  toasts: Toast[];
-  showToast: (title: string, message: string, type?: ToastType, duration?: number) => void;
-}
+export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <>
+    {children}
+    <Toaster />
+  </>
+);
 
-const ToastContext = createContext<ToastContextType>({ toasts: [], showToast: () => {} });
-
-export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [toasts, setToasts] = useState<Toast[]>([]);
-
-  const showToast = useCallback((title: string, message: string, type: ToastType = "info", duration = 3200) => {
-    const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev, { id, title, message, type }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, duration);
-  }, []);
-
-  return (
-    <ToastContext.Provider value={{ toasts, showToast }}>
-      {children}
-      <div className="toast-stack" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.type}`}>
-            <div className="toast-bar" />
-            <div>
-              <div className="toast-title">{t.title}</div>
-              <div className="toast-msg">{t.message}</div>
-            </div>
-            <button className="toast-close" onClick={() => setToasts((prev) => prev.filter((toast) => toast.id !== t.id))} type="button">
-              ×
-            </button>
-          </div>
-        ))}
-      </div>
-    </ToastContext.Provider>
-  );
-};
-
-export const useToast = () => useContext(ToastContext);
+export const useToast = () => ({ showToast });
