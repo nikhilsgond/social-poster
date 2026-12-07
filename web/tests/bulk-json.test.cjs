@@ -197,7 +197,7 @@ test("Create Post and Bulk JSON accept exactly the four Facebook types and retai
   assert.equal(posts[1].mediaUrl, imageUrls[0]);
   assert.equal(posts[3].mediaUrl, "https://cdn.example/reel.mp4");
   assert.ok(accepted.rows.every((row) => !validateDestination(row.destination, row.media).errors.length));
-  assert.deepEqual(Array.from(compatibleDestinations("image", true), (option) => option.key), ["fb:Multiple Images"]);
+  assert.deepEqual(Array.from(compatibleDestinations("image", true), (option) => option.key), ["ig:Carousel", "th:Carousel", "fb:Multiple Images"]);
   assert.ok(compatibleDestinations("video").some((option) => option.key === "fb:Reel"));
   assert.ok(!compatibleDestinations("image").some((option) => option.contentType === "Multiple Images"));
   for (const type of ["Video", "Story Image", "Story Video", "Unknown"]) {
