@@ -260,7 +260,7 @@ function PerformanceSection({ post, defaultOpen = false }: { post: Post; default
       <CollapsiblePrimitive.Trigger className="group flex min-h-10 w-full items-center gap-2 rounded-lg bg-transparent px-3 text-left text-sm font-semibold hover:bg-accent">
         <ChevronRight className="size-4 text-muted-foreground transition-transform duration-standard ease-out group-data-[state=open]:rotate-90" aria-hidden="true" />
         Performance
-        <span className="ml-auto text-xs font-normal text-subtle">Updated {formatDateTime(post.metricsUpdatedAt)}</span>
+        {post.metricsUpdatedAt && <span className="ml-auto text-xs font-normal text-subtle">Updated {formatDateTime(post.metricsUpdatedAt)}</span>}
       </CollapsiblePrimitive.Trigger>
       <CollapsiblePrimitive.Content className="collapsible-content overflow-hidden">
         <div className="grid gap-3 border-t border-border p-3">
