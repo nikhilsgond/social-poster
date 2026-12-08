@@ -5,7 +5,7 @@ Social media content planner and automatic publisher.
 ## Stack
 
 - React + TypeScript + Vite
-- Tailwind CSS
+- Tailwind CSS v4 + shadcn/ui (Radix) + lucide-react
 - Supabase PostgreSQL + Storage
 - Node.js + TypeScript publisher
 - GitHub Actions
@@ -24,3 +24,10 @@ connected yet.
 - Instagram
 
 Never put platform secrets or the Supabase service-role key in the frontend.
+
+## UI rules
+
+Use `web/src/components/ui` first. Never recreate a component that exists.
+Tokens, layering, overlay, form, motion and accessibility rules are in
+[CONTRIBUTING-UI.md](CONTRIBUTING-UI.md). The audit behind them is in
+[docs/ui-audit.md](docs/ui-audit.md).

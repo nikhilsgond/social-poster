@@ -4,7 +4,7 @@ Date: 2026-12-07. Branch: `ui/restructure`. Scope: everything under `web/src`.
 
 Method: read every component, ran the app against a local PostgREST mock (260 synthetic posts, some with
 absurdly long text and URLs), and clicked through every view and dialog at 1440px and 375px.
-Each item has an ID so the fix commits can reference it. Status column is updated as fixes land.
+Each item has an ID so the fix commits can reference it. See "Status" at the end for where each was fixed.
 
 ## Stack (detected, not assumed)
 
@@ -136,3 +136,38 @@ Each item has an ID so the fix commits can reference it. Status column is update
 | Post modal | 1 dead (`Post/PostModal.tsx`, 603 lines, imported nowhere) plus `common/index.ts` barrel that is imported nowhere | `components/Post`, `components/common/index.ts` |
 | Helpers | `escapeHtml`, `truncate`, `relativeTime`, `metricNumber`, `prettyDateShort` each defined twice | `Tables.tsx`, `lib/metrics.ts` |
 | Icons | Hand-drawn SVG brand icons only; UI glyphs are text characters (×, ▶, ▼, ✓, ↗, →) | everywhere |
+
+## Status (after `ui/restructure`)
+
+Every item above is fixed on the branch. Commit per item:
+
+| IDs | Fixed in |
+|---|---|
+| Stack: Tailwind not running | `db466ff` build(web): make Tailwind actually run (v4) |
+| Z1–Z4, C8, X6, L7 (colors) | `3916ba0` refactor(ui): design tokens and z-index scale |
+| L6, L7 | `c9da967` feat(ui): toasts through Sonner, duplicates removed |
+| O1–O6, O8, O9, C4, C5, L5, F3, F5 (edit/export) | `66160e2` feat(ui): modals to shadcn Dialog, overlays close on route change |
+| F6 | `6185822` fix(web): multiple-image posts continue past the content step |
+| O7, T5, T8, T9, X3 | `138e797` feat(ui): calendar popovers, day sheet, compact mobile grid |
+| F7 | `98a668e` fix(web): row selection in posts delete mode |
+| T1–T4, T7, C2, L3, X5 (table) | `7948b75` feat(ui): posts table on shadcn Table, Select, Tabs |
+| F1–F5, C3 | `8f498e0` feat(ui): replace native selects, dates and inputs in every form |
+| T6, C9 | `24cd48a` fix(ui): truncation and layout for Analytics and Media |
+| A1–A5 | `f58d24c` feat(motion): motion system and reduced-motion support |
+| L1, L2, L4 | `23dc3c6` feat(ui): skeletons, retryable errors, optimistic reschedule |
+| (shortcuts) | `f9f3dea` feat(ui): command palette and keyboard shortcuts |
+| X1, X2, X4, X5 | `0d85000` fix(a11y): no nested interactive cells; axe reports zero violations |
+| C6, C7, C10 | `42f1e03` refactor(ui): sentence case, plain copy, no filler |
+| Final sweep | `cce04ed` (320px), `6d0b03b` (1440px) |
+
+Found while fixing (not in the first pass):
+
+- F8: imported Facebook posts keep their text in `caption`, but the old edit modal only showed
+  `content`, so the text was invisible and could not be edited. Fixed in `66160e2`.
+- Threads and X brand icons were black on black. Fixed in `138e797`.
+- Bulk JSON test failed on `main` (stale expectation). Fixed in `2d511b0`.
+
+Duplicates deleted: `Post/PostModal.tsx` (dead, 603 lines), `common/index.ts` (dead barrel),
+`CreatePost/CreateWorkflowTabs.tsx`, `MediaUpload/MediaUpload.css`, the second toast stack,
+six button classes, five tab bars, three segmented pickers, four progress bars, four table styles,
+and about 700 lines of `index.css`.
