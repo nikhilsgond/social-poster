@@ -1,12 +1,13 @@
 // src/components/Tables/Tables.tsx
 import React, { useEffect, useMemo } from "react";
-import { ArrowDownNarrowWide, ArrowUpNarrowWide, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Copy, Download, ExternalLink, FileSearch, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDownNarrowWide, ArrowUpNarrowWide, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Copy, CornerDownRight, Download, ExternalLink, FileSearch, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { PlatformIcon, platformDataMap } from "../common/PlatformIcon";
 import type { Platform, Post } from "../../types/post";
 import { STATUS_OPTIONS } from "../../types/post";
 import { FIELD_SCHEMA } from "../../lib/contentTypes";
 import { formatDate, formatDateTime, formatTime, relativeTime } from "@/lib/dates";
 import { formatMetric } from "@/lib/metrics";
+import { buildThreadTree, flattenThread, isThreadReply } from "@/lib/threadReplies";
 import { showToast } from "@/components/common/Toast";
 import { EmptyState } from "@/components/app/EmptyState";
 import { PageHeader } from "@/components/app/PageHeader";
@@ -139,10 +140,17 @@ export const Tables: React.FC<TablesProps> = ({
     currentTab, tableSearch, tableContentType, tableStatus, tableSort, tableSortDir,
   }), [posts, currentTab, tableSearch, tableContentType, tableStatus, tableSort, tableSortDir]);
 
+  // Threads replies render under their parent row; pagination counts parent threads only.
+  const threadTree = useMemo(() => buildThreadTree(filteredPosts), [filteredPosts]);
   const total = filteredPosts.length;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const threadTotal = threadTree.roots.length;
+  const totalPages = Math.max(1, Math.ceil(threadTotal / pageSize));
   const page = Math.min(currentPage, totalPages);
-  const pagePosts = filteredPosts.slice((page - 1) * pageSize, page * pageSize);
+  const pageRows = useMemo(
+    () => threadTree.roots.slice((page - 1) * pageSize, page * pageSize).flatMap((root) => flattenThread(threadTree, root)),
+    [threadTree, page, pageSize],
+  );
+  const pagePosts = useMemo(() => pageRows.map((row) => row.post), [pageRows]);
 
   useEffect(() => {
     if (!focusPostId || !pagePosts.some((post) => post.id === focusPostId)) return;
@@ -262,17 +270,17 @@ export const Tables: React.FC<TablesProps> = ({
               </TableRow>
             </TableHeader>
             <TableBody className="stagger">
-              {pagePosts.map((post) => (
+              {pageRows.map(({ post, depth }) => (
                 <TableRow key={post.id} {...rowProps(post)}>
                   <TableCell className="pr-0" data-row-control>
                     <Checkbox aria-label="Select post" checked={Boolean(selectedPosts[post.id])} onCheckedChange={() => onToggleSelect(post.id)} />
                   </TableCell>
                   <TableCell>
-                    <div className="flex min-w-0 items-start gap-2.5">
-                      <PlatformIcon platform={post.platform} className="mt-0.5" />
+                    <div className={cn("flex min-w-0 items-start gap-2.5", depth > 0 && "border-l border-border pl-2")} style={depth > 0 ? { marginLeft: `${(depth - 1) * 1.25 + 0.5}rem` } : undefined}>
+                      {depth > 0 ? <CornerDownRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label="Reply" /> : <PlatformIcon platform={post.platform} className="mt-0.5" />}
                       <div className="min-w-0">
-                        <TruncatedText text={previewText(post)} lines={2} className="font-medium" />
-                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{platformDataMap[post.platform].name} · {post.contentType || "Post"}</span>
+                        <TruncatedText text={previewText(post)} lines={2} className={depth > 0 ? "text-sm" : "font-medium"} />
+                        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{platformDataMap[post.platform].name} · {isThreadReply(post) ? "Reply" : post.contentType || "Post"}</span>
                       </div>
                     </div>
                   </TableCell>
@@ -293,13 +301,13 @@ export const Tables: React.FC<TablesProps> = ({
 
           {/* Phones: cards */}
           <ul className="stagger flex flex-col gap-2 md:hidden">
-            {pagePosts.map((post) => (
-              <li key={post.id} {...rowProps(post)} className={cn("flex min-w-0 cursor-pointer gap-3 rounded-lg border border-border bg-card p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring", selectedPosts[post.id] && "border-border-strong bg-panel-alt", focusPostId === post.id && "row-highlight")}>
+            {pageRows.map(({ post, depth }) => (
+              <li key={post.id} {...rowProps(post)} style={depth > 0 ? { marginLeft: `${Math.min(depth, 3) * 1.25}rem` } : undefined} className={cn("flex min-w-0 cursor-pointer gap-3 rounded-lg border border-border bg-card p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring", depth > 0 && "-mt-1", selectedPosts[post.id] && "border-border-strong bg-panel-alt", focusPostId === post.id && "row-highlight")}>
                 <div data-row-control className="pt-0.5"><Checkbox aria-label="Select post" checked={Boolean(selectedPosts[post.id])} onCheckedChange={() => onToggleSelect(post.id)} /></div>
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <PlatformIcon platform={post.platform} />
-                    <span className="truncate">{post.contentType || "Post"}</span>
+                    {depth > 0 ? <CornerDownRight className="size-3.5 shrink-0" aria-label="Reply" /> : <PlatformIcon platform={post.platform} />}
+                    <span className="truncate">{isThreadReply(post) ? "Reply" : post.contentType || "Post"}</span>
                     <StatusBadge status={post.status} />
                   </div>
                   <TruncatedText text={previewText(post)} lines={2} className="text-sm font-medium" />
@@ -313,7 +321,7 @@ export const Tables: React.FC<TablesProps> = ({
           </ul>
 
           <nav aria-label="Pagination" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span className="tabular-nums">{((page - 1) * pageSize + 1).toLocaleString()}–{Math.min(page * pageSize, total).toLocaleString()} of {total.toLocaleString()}</span>
+            <span className="tabular-nums">{((page - 1) * pageSize + 1).toLocaleString()}–{Math.min(page * pageSize, threadTotal).toLocaleString()} of {threadTotal.toLocaleString()}{threadTotal !== total && " threads"}</span>
             <div className="flex items-center gap-1">
               <Button variant="ghost" size="icon" aria-label="First page" onClick={() => onPageChange(1)} disabled={page === 1}><ChevronsLeft aria-hidden="true" /></Button>
               <Button variant="ghost" size="icon" aria-label="Previous page" onClick={() => onPageChange(page - 1)} disabled={page === 1}><ChevronLeft aria-hidden="true" /></Button>

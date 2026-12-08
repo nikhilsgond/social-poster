@@ -1,9 +1,10 @@
 import React, { useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ImageOff, Plus, RefreshCw, Rows3 } from "lucide-react";
+import { ChevronLeft, ChevronRight, CornerDownRight, ImageOff, Plus, RefreshCw, Rows3 } from "lucide-react";
 import { PlatformIcon, platformDataMap } from "../common/PlatformIcon";
 import type { Platform, Post } from "../../types/post";
 import type { MetricsSyncPlatform } from "../../lib/backend";
 import { formatDate, formatTime, todayIso } from "@/lib/dates";
+import { buildThreadTree, type ThreadTree } from "@/lib/threadReplies";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { DatePicker } from "@/components/app/DatePicker";
@@ -75,7 +76,7 @@ const timeLabel = (post: Post) => {
 const canShowThumbnail = (post: Post) => Boolean(post.mediaUrl) && !/(video|reel|short|live)/i.test(post.contentType || "");
 
 /** One post row used by the hover popover and the day sheet. */
-function PostRow({ post, onOpen, onDragStart }: { post: Post; onOpen: () => void; onDragStart?: (event: React.DragEvent) => void }) {
+function PostRow({ post, onOpen, onDragStart, isReply, dayDate }: { post: Post; onOpen: () => void; onDragStart?: (event: React.DragEvent) => void; isReply?: boolean; dayDate?: string }) {
   const [thumbFailed, setThumbFailed] = useState(false);
   return (
     <button
@@ -90,13 +91,29 @@ function PostRow({ post, onOpen, onDragStart }: { post: Post; onOpen: () => void
         : canShowThumbnail(post) ? <span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border text-subtle"><ImageOff className="size-4" aria-hidden="true" /></span> : null}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-muted-foreground">
-          <span className="tabular-nums">{timeLabel(post)}</span>
+          {isReply && <CornerDownRight className="size-3 shrink-0" aria-label="Reply" />}
+          <span className="tabular-nums">{dayDate && post.date && post.date !== dayDate ? `${formatDate(post.date, { short: true })} · ` : ""}{timeLabel(post)}</span>
           <span className="truncate">{post.contentType || "Post"}</span>
           <StatusBadge status={post.status} />
         </span>
         <span className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">{postPreview(post)}</span>
       </span>
     </button>
+  );
+}
+
+/** A post with its Threads replies nested underneath, indented one level per reply depth. */
+function PostThread({ post, tree, renderRow, depth = 0 }: { post: Post; tree: ThreadTree; renderRow: (post: Post, isReply: boolean) => React.ReactNode; depth?: number }) {
+  const replies = depth < 8 ? tree.replies.get(post.id) || [] : [];
+  return (
+    <div className="flex min-w-0 flex-col">
+      {renderRow(post, depth > 0)}
+      {replies.length > 0 && (
+        <div role="group" aria-label={`${replies.length} ${replies.length === 1 ? "reply" : "replies"}`} className="ml-5 flex min-w-0 flex-col border-l border-border pl-1.5">
+          {replies.map((reply) => <PostThread key={reply.id} post={reply} tree={tree} renderRow={renderRow} depth={depth + 1} />)}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -114,9 +131,11 @@ export const Calendar: React.FC<CalendarProps> = ({
   const today = todayIso();
   const monthLabel = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" }).format(firstDay);
 
+  // Replies are nested under their parent post, so only thread roots get placed on days.
+  const threadTree = useMemo(() => buildThreadTree(posts), [posts]);
   const postsByDate = useMemo(() => {
     const grouped = new Map<string, Post[]>();
-    posts.forEach((post) => {
+    threadTree.roots.forEach((post) => {
       if (!post.date) return;
       const dayPosts = grouped.get(post.date) || [];
       dayPosts.push(post);
@@ -124,7 +143,7 @@ export const Calendar: React.FC<CalendarProps> = ({
     });
     grouped.forEach((dayPosts) => dayPosts.sort((a, b) => (a.time || "99").localeCompare(b.time || "99")));
     return grouped;
-  }, [posts]);
+  }, [threadTree]);
   const selectedDayPosts = selectedDay ? postsByDate.get(selectedDay) || [] : [];
 
   // Hover opens after a short delay (pointer devices); click pins it open.
@@ -225,7 +244,11 @@ export const Calendar: React.FC<CalendarProps> = ({
                     {platformPosts.length > 1 && <span className="tabular-nums text-muted-foreground">{platformPosts.length}</span>}
                   </div>
                   <div className="flex max-h-80 flex-col overflow-y-auto overscroll-contain pt-1">
-                    {platformPosts.map((post) => <PostRow key={post.id} post={post} onOpen={() => openPost(post)} onDragStart={onMovePost ? dragStart(post) : undefined} />)}
+                    {platformPosts.map((root) => (
+                      <PostThread key={root.id} post={root} tree={threadTree} renderRow={(post, isReply) => (
+                        <PostRow post={post} isReply={isReply} dayDate={date} onOpen={() => openPost(post)} onDragStart={onMovePost ? dragStart(post) : undefined} />
+                      )} />
+                    ))}
                   </div>
                   {onMovePost && <p className="px-2 pb-1 pt-1.5 text-2xs text-subtle">Drag a post onto another day to reschedule it.</p>}
                 </PopoverContent>
@@ -274,9 +297,10 @@ export const Calendar: React.FC<CalendarProps> = ({
                     <span className="flex-1">{platformDataMap[platform].name}</span>
                     <span className="tabular-nums">{platformPosts.length}</span>
                   </h3>
-                  {platformPosts.map((post) => (
-                    <div key={post.id} className="group/row flex items-start gap-1">
-                      <PostRow post={post} onOpen={() => openPost(post)} />
+                  {platformPosts.map((root) => (
+                    <PostThread key={root.id} post={root} tree={threadTree} renderRow={(post, isReply) => (
+                    <div className="group/row flex items-start gap-1">
+                      <PostRow post={post} isReply={isReply} dayDate={selectedDay || undefined} onOpen={() => openPost(post)} />
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <button type="button" aria-label="Show in posts table" className="icon-btn mt-2 shrink-0" onClick={() => { setSelectedDay(null); onJumpToTable(post.id, post.platform); }}>
@@ -286,6 +310,7 @@ export const Calendar: React.FC<CalendarProps> = ({
                         <TooltipContent>Show in posts table</TooltipContent>
                       </Tooltip>
                     </div>
+                    )} />
                   ))}
                 </section>
               );

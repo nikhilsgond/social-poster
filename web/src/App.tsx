@@ -9,6 +9,7 @@ import { platformDataMap } from "./components/common/PlatformIcon";
 import { Calendar } from "./components/Calendar/Calendar";
 import type { CalendarMonthSyncState, CalendarPlatformSyncState, CalendarSyncRequest } from "./components/Calendar/Calendar";
 import { Tables, getFilteredSortedPosts } from "./components/Tables/Tables";
+import { buildThreadTree } from "./lib/threadReplies";
 import { Analysis } from "./components/Analysis/Analysis";
 import { MediaUpload } from "./components/MediaUpload/MediaUpload";
 import { CreatePostDialog, type CreateWorkflowMode } from "./components/CreatePost/CreatePostDialog";
@@ -270,7 +271,10 @@ function AppContent() {
     const target = posts.find((post) => post.id === postId);
     if (!target) return;
     const tablePosts = getFilteredSortedPosts(posts, { currentTab: target.platform, tableSearch: "", tableContentType: "all", tableStatus: "all", tableSort, tableSortDir });
-    const postIndex = tablePosts.findIndex((post) => post.id === postId);
+    // The table paginates by thread, so locate the thread that holds this post (it may be a reply).
+    const tree = buildThreadTree(tablePosts);
+    const rootId = tree.rootIdOf.get(postId);
+    const postIndex = tree.roots.findIndex((post) => post.id === rootId);
     setTableTab(target.platform);
     setTableSearch(""); setTableContentType("all"); setTableStatus("all");
     setTablePage(postIndex >= 0 ? Math.floor(postIndex / tablePageSize) + 1 : 1);
