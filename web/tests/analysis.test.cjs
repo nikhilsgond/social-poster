@@ -79,7 +79,7 @@ test("timeline groups cumulative performance by publication, not sync time", () 
 test("existing paginated repository fetches >1000 posts without snapshots and preserves nulls", async () => {
   const rows = Array.from({ length: 1203 }, (_, i) => ({ id: String(i), platform: i === 0 ? "yt" : "ig", content_type: "Reel", status: "published", published_at: "2026-10-03T00:00:00Z", views: i === 1 ? null : 0, likes: 0, comments: 0, shares: i === 2 ? null : 0 }));
   const ranges = [], selections = [], tables = [];
-  const supabase = { from(table) { tables.push(table); const query = { select(value) { selections.push(value); return query; }, order() { return query; }, range(from, to) { ranges.push([from, to]); return Promise.resolve({ data: rows.slice(from, to + 1), error: null }); } }; return query; } };
+  const supabase = { from(table) { if (table === "post_replies") return { select: () => Promise.resolve({ data: [], error: null }) }; tables.push(table); const query = { select(value) { selections.push(value); return query; }, order() { return query; }, range(from, to) { ranges.push([from, to]); return Promise.resolve({ data: rows.slice(from, to + 1), error: null }); } }; return query; } };
   const api = load("supabasePosts.ts", { "./supabase": { supabase }, "./validation": { normalizePost: p => p } });
   const posts = await api.fetchPosts();
   assert.equal(posts.length, 1203);

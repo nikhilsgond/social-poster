@@ -150,6 +150,7 @@ test("repository pagination and incremental/scoped filters preserve metadata", a
     date: "2025-01-01", time: "10:00", updated_at: "2026-10-02T00:00:00.000Z", metrics_updated_at: "2026-10-02T01:00:00.000Z",
     shares: 19, views: 60 }));
   const supabase = { from(table) {
+    if (table === "post_replies") return { select: () => Promise.resolve({ data: [], error: null }) };
     const query = { table, filters: [] };
     queries.push(query);
     const chain = { select(value) { query.select = value; return chain; }, order() { return chain; }, limit() { return chain; },
@@ -173,4 +174,49 @@ test("repository pagination and incremental/scoped filters preserve metadata", a
     startTime: "2025-01-01T00:00:00.000Z", endTimeExclusive: "2025-02-01T00:00:00.000Z" } });
   assert.deepEqual(queries[0].platforms, ["ig"]);
   assert.match(queries[0].filters[0], /published_at.is.null,date.gte.2025-01-01/);
+});
+
+test("replies are read from and written to post_replies, one target column each", async () => {
+  const calls = [];
+  const replyRow = { id: "r1", platform: "th", status: "scheduled", content_type: "Text", date: "2026-12-15", time: "09:05",
+    reply_to_post_id: null, reply_to_reply_id: "p1", reply_to_id: null };
+  const supabase = { from(table) {
+    const call = { table };
+    calls.push(call);
+    const chain = { select() { return call.op ? chain : table === "post_replies" ? Promise.resolve({ data: [replyRow], error: null }) : chain; },
+      insert(value) { call.op = "insert"; call.value = value; return chain; },
+      update(value) { call.op = "update"; call.value = value; return chain; },
+      delete() { call.op = "delete"; return chain; },
+      order() { return chain; }, range() { return Promise.resolve({ data: [], error: null }); },
+      eq() { return call.op === "delete" ? Promise.resolve({ error: null }) : chain; },
+      single() { return Promise.resolve({ data: { ...replyRow, id: "r2", ...(call.value || {}) }, error: null }); } };
+    return chain;
+  } };
+  const repository = loadModule("supabasePosts.ts", { "./supabase": { supabase }, "./validation": { normalizePost: (p) => p, buildScheduledAt: () => "2026-12-15T03:35:00.000Z" } });
+
+  const loaded = await repository.fetchPosts();
+  assert.equal(loaded[0].id, "r1");
+  assert.equal(loaded[0].replyToPostId, "p1");
+
+  calls.length = 0;
+  await repository.createPost({ platform: "th", contentType: "Text", date: "2026-12-15", time: "09:05", status: "scheduled", replyToPostId: "p9" });
+  assert.equal(calls[0].table, "post_replies");
+  assert.equal(calls[0].value.reply_to_post_id, "p9");
+  assert.equal(calls[0].value.reply_to_reply_id, null);
+  assert.equal(calls[0].value.reply_to_id, null);
+
+  calls.length = 0;
+  await repository.createPost({ platform: "th", contentType: "Text", date: "2026-12-15", time: "09:05", status: "scheduled", replyToPostId: "r1" });
+  assert.equal(calls[0].value.reply_to_post_id, null);
+  assert.equal(calls[0].value.reply_to_reply_id, "r1");
+
+  calls.length = 0;
+  await repository.createPost({ platform: "th", contentType: "Text", date: "2026-12-15", time: "09:05", status: "scheduled" });
+  assert.equal(calls[0].table, "posts");
+  assert.equal("reply_to_post_id" in calls[0].value, false);
+
+  calls.length = 0;
+  await repository.updatePost("r1", { content: "edited" });
+  await repository.deletePost("r1");
+  assert.deepEqual(calls.map((c) => c.table), ["post_replies", "post_replies"]);
 });
