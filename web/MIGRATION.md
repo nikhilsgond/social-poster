@@ -1,5 +1,19 @@
 # MIGRATION.md — Social Planner Phase 1 Rebuild
 
+> Historical record of the Phase 1 hand-off. The project has moved on: the UI now uses Tailwind v4 and shadcn/ui (see `../README.md` and `../CONTRIBUTING-UI.md`), posts persist in Supabase, and publishing runs in the Node backend (see `../PROJECT-DOCS.md`). Sections below describe the original migration and are kept for reference.
+
+## Migration rules
+
+The original planner (`reference/Social Planner.html`) is the visual and behavior reference.
+
+1. Preserve UI and behavior.
+2. Move state into React.
+3. Replace LocalStorage persistence with Supabase.
+4. Keep platform publishing in the Node.js backend.
+5. Add APIs one platform at a time.
+
+The original stored posts in LocalStorage under `social_planner_posts_v2` and migrated legacy data from `sp_posts`.
+
 ## What was migrated
 
 Migrated the single-file HTML/CSS/JavaScript Social Planner (`reference/Social Planner.html`) to a React + TypeScript + Vite + Tailwind application in `web/`.

@@ -1,0 +1,1054 @@
+{
+  "generatedAt": "2026-12-09T07:53:50.219Z",
+  "sourceFiles": [
+    "server/src/due-post-worker.ts",
+    "server/src/due-reply-worker.ts",
+    "server/src/index.ts",
+    "server/src/lib/errors.ts",
+    "server/src/lib/facebook.ts",
+    "server/src/lib/http-security.ts",
+    "server/src/lib/instagram.ts",
+    "server/src/lib/logger.ts",
+    "server/src/lib/supabase.ts",
+    "server/src/lib/threads.ts",
+    "server/src/lib/youtube.ts",
+    "server/src/metrics/current.ts",
+    "server/src/metrics/identity.ts",
+    "server/src/metrics/index.ts",
+    "server/src/metrics/interface.ts",
+    "server/src/metrics/providers/facebook.ts",
+    "server/src/metrics/providers/instagram.ts",
+    "server/src/metrics/providers/shared.ts",
+    "server/src/metrics/providers/threads.ts",
+    "server/src/metrics/providers/youtube.ts",
+    "server/src/metrics/sync.service.ts",
+    "server/src/platform-capabilities.ts",
+    "server/src/platforms/publishers/facebook.ts",
+    "server/src/platforms/publishers/instagram.ts",
+    "server/src/platforms/publishers/interface.ts",
+    "server/src/platforms/publishers/threads.ts",
+    "server/src/platforms/publishers/youtube.ts",
+    "server/src/platforms/router.ts",
+    "server/src/posts.ts",
+    "server/src/replies.ts",
+    "server/src/test-mode.ts",
+    "server/src/types/index.ts",
+    "web/src/App.tsx",
+    "web/src/components/Analysis/Analysis.tsx",
+    "web/src/components/BulkImport/BulkImportModal.tsx",
+    "web/src/components/Calendar/Calendar.tsx",
+    "web/src/components/CreatePost/CreatePostDialog.tsx",
+    "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+    "web/src/components/CreatePost/MultipleImagesSource.tsx",
+    "web/src/components/CreatePost/ProcessResults.tsx",
+    "web/src/components/CreatePost/ReplyTargetPicker.tsx",
+    "web/src/components/CreatePost/StepIndicator.tsx",
+    "web/src/components/CreatePost/StrategyWorkflow.tsx",
+    "web/src/components/Export/ExportDialog.tsx",
+    "web/src/components/MediaUpload/MediaUpload.tsx",
+    "web/src/components/Post/EditPostDialog.tsx",
+    "web/src/components/ReuseScheduler/ReuseSchedulerModal.tsx",
+    "web/src/components/Tables/Tables.tsx",
+    "web/src/components/app/AppHeader.tsx",
+    "web/src/components/app/CommandPalette.tsx",
+    "web/src/components/app/ConfirmDialog.tsx",
+    "web/src/components/app/DatePicker.tsx",
+    "web/src/components/app/EmptyState.tsx",
+    "web/src/components/app/FormDialog.tsx",
+    "web/src/components/app/FormField.tsx",
+    "web/src/components/app/LoadingSkeletons.tsx",
+    "web/src/components/app/PageHeader.tsx",
+    "web/src/components/app/PlatformLabel.tsx",
+    "web/src/components/app/StatusBadge.tsx",
+    "web/src/components/app/TagInput.tsx",
+    "web/src/components/app/TruncatedText.tsx",
+    "web/src/components/common/PlatformIcon.tsx",
+    "web/src/components/common/Toast.tsx",
+    "web/src/components/ui/alert-dialog.tsx",
+    "web/src/components/ui/badge.tsx",
+    "web/src/components/ui/button.tsx",
+    "web/src/components/ui/calendar.tsx",
+    "web/src/components/ui/card.tsx",
+    "web/src/components/ui/checkbox.tsx",
+    "web/src/components/ui/command.tsx",
+    "web/src/components/ui/dialog.tsx",
+    "web/src/components/ui/dropdown-menu.tsx",
+    "web/src/components/ui/form.tsx",
+    "web/src/components/ui/input.tsx",
+    "web/src/components/ui/label.tsx",
+    "web/src/components/ui/popover.tsx",
+    "web/src/components/ui/progress.tsx",
+    "web/src/components/ui/radio-group.tsx",
+    "web/src/components/ui/select.tsx",
+    "web/src/components/ui/sheet.tsx",
+    "web/src/components/ui/skeleton.tsx",
+    "web/src/components/ui/sonner.tsx",
+    "web/src/components/ui/table.tsx",
+    "web/src/components/ui/tabs.tsx",
+    "web/src/components/ui/textarea.tsx",
+    "web/src/components/ui/toggle-group.tsx",
+    "web/src/components/ui/tooltip.tsx",
+    "web/src/context/PostContext.tsx",
+    "web/src/declarations.d.ts",
+    "web/src/hooks/useAppView.ts",
+    "web/src/hooks/usePosts.ts",
+    "web/src/lib/analysis.ts",
+    "web/src/lib/backend.ts",
+    "web/src/lib/bulkJsonWorkflow.ts",
+    "web/src/lib/cloudinary.ts",
+    "web/src/lib/contentTypes.ts",
+    "web/src/lib/createPostWorkflow.ts",
+    "web/src/lib/data.ts",
+    "web/src/lib/dates.ts",
+    "web/src/lib/exportPosts.ts",
+    "web/src/lib/index.ts",
+    "web/src/lib/metrics.ts",
+    "web/src/lib/postForm.ts",
+    "web/src/lib/postsCache.ts",
+    "web/src/lib/postsLoading.ts",
+    "web/src/lib/strategyWorkflow.ts",
+    "web/src/lib/supabase.ts",
+    "web/src/lib/supabasePosts.ts",
+    "web/src/lib/threadReplies.ts",
+    "web/src/lib/utils.ts",
+    "web/src/lib/validation.ts",
+    "web/src/main.tsx",
+    "web/src/types/post.ts"
+  ],
+  "edges": [
+    {
+      "from": "server/src/due-post-worker.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/due-post-worker.ts",
+      "to": "server/src/platforms/router.ts"
+    },
+    {
+      "from": "server/src/due-post-worker.ts",
+      "to": "server/src/posts.ts"
+    },
+    {
+      "from": "server/src/due-reply-worker.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/due-reply-worker.ts",
+      "to": "server/src/platforms/router.ts"
+    },
+    {
+      "from": "server/src/due-reply-worker.ts",
+      "to": "server/src/replies.ts"
+    },
+    {
+      "from": "server/src/index.ts",
+      "to": "server/src/due-post-worker.ts"
+    },
+    {
+      "from": "server/src/index.ts",
+      "to": "server/src/due-reply-worker.ts"
+    },
+    {
+      "from": "server/src/index.ts",
+      "to": "server/src/lib/http-security.ts"
+    },
+    {
+      "from": "server/src/index.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/index.ts",
+      "to": "server/src/lib/supabase.ts"
+    },
+    {
+      "from": "server/src/index.ts",
+      "to": "server/src/metrics/index.ts"
+    },
+    {
+      "from": "server/src/index.ts",
+      "to": "server/src/platforms/router.ts"
+    },
+    {
+      "from": "server/src/index.ts",
+      "to": "server/src/posts.ts"
+    },
+    {
+      "from": "server/src/index.ts",
+      "to": "server/src/test-mode.ts"
+    },
+    {
+      "from": "server/src/lib/instagram.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/metrics/current.ts",
+      "to": "server/src/metrics/interface.ts"
+    },
+    {
+      "from": "server/src/metrics/identity.ts",
+      "to": "server/src/metrics/interface.ts"
+    },
+    {
+      "from": "server/src/metrics/index.ts",
+      "to": "server/src/metrics/interface.ts"
+    },
+    {
+      "from": "server/src/metrics/index.ts",
+      "to": "server/src/metrics/providers/facebook.ts"
+    },
+    {
+      "from": "server/src/metrics/index.ts",
+      "to": "server/src/metrics/providers/instagram.ts"
+    },
+    {
+      "from": "server/src/metrics/index.ts",
+      "to": "server/src/metrics/providers/threads.ts"
+    },
+    {
+      "from": "server/src/metrics/index.ts",
+      "to": "server/src/metrics/providers/youtube.ts"
+    },
+    {
+      "from": "server/src/metrics/index.ts",
+      "to": "server/src/metrics/sync.service.ts"
+    },
+    {
+      "from": "server/src/metrics/interface.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/facebook.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/facebook.ts",
+      "to": "server/src/metrics/interface.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/facebook.ts",
+      "to": "server/src/metrics/providers/shared.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/facebook.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/instagram.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/instagram.ts",
+      "to": "server/src/metrics/interface.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/instagram.ts",
+      "to": "server/src/metrics/providers/shared.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/instagram.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/shared.ts",
+      "to": "server/src/metrics/interface.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/threads.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/threads.ts",
+      "to": "server/src/metrics/interface.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/threads.ts",
+      "to": "server/src/metrics/providers/shared.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/threads.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/youtube.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/youtube.ts",
+      "to": "server/src/metrics/interface.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/youtube.ts",
+      "to": "server/src/metrics/providers/shared.ts"
+    },
+    {
+      "from": "server/src/metrics/providers/youtube.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/metrics/sync.service.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/metrics/sync.service.ts",
+      "to": "server/src/lib/supabase.ts"
+    },
+    {
+      "from": "server/src/metrics/sync.service.ts",
+      "to": "server/src/metrics/current.ts"
+    },
+    {
+      "from": "server/src/metrics/sync.service.ts",
+      "to": "server/src/metrics/identity.ts"
+    },
+    {
+      "from": "server/src/metrics/sync.service.ts",
+      "to": "server/src/metrics/interface.ts"
+    },
+    {
+      "from": "server/src/metrics/sync.service.ts",
+      "to": "server/src/metrics/providers/shared.ts"
+    },
+    {
+      "from": "server/src/metrics/sync.service.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/facebook.ts",
+      "to": "server/src/lib/facebook.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/facebook.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/facebook.ts",
+      "to": "server/src/platform-capabilities.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/facebook.ts",
+      "to": "server/src/platforms/publishers/interface.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/facebook.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/instagram.ts",
+      "to": "server/src/lib/instagram.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/instagram.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/instagram.ts",
+      "to": "server/src/platform-capabilities.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/instagram.ts",
+      "to": "server/src/platforms/publishers/interface.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/instagram.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/interface.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/threads.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/threads.ts",
+      "to": "server/src/lib/threads.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/threads.ts",
+      "to": "server/src/platform-capabilities.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/threads.ts",
+      "to": "server/src/platforms/publishers/interface.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/threads.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/youtube.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/youtube.ts",
+      "to": "server/src/lib/youtube.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/youtube.ts",
+      "to": "server/src/platform-capabilities.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/youtube.ts",
+      "to": "server/src/platforms/publishers/interface.ts"
+    },
+    {
+      "from": "server/src/platforms/publishers/youtube.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/platforms/router.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/platforms/router.ts",
+      "to": "server/src/platforms/publishers/facebook.ts"
+    },
+    {
+      "from": "server/src/platforms/router.ts",
+      "to": "server/src/platforms/publishers/instagram.ts"
+    },
+    {
+      "from": "server/src/platforms/router.ts",
+      "to": "server/src/platforms/publishers/interface.ts"
+    },
+    {
+      "from": "server/src/platforms/router.ts",
+      "to": "server/src/platforms/publishers/threads.ts"
+    },
+    {
+      "from": "server/src/platforms/router.ts",
+      "to": "server/src/platforms/publishers/youtube.ts"
+    },
+    {
+      "from": "server/src/platforms/router.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/posts.ts",
+      "to": "server/src/lib/errors.ts"
+    },
+    {
+      "from": "server/src/posts.ts",
+      "to": "server/src/lib/supabase.ts"
+    },
+    {
+      "from": "server/src/posts.ts",
+      "to": "server/src/platform-capabilities.ts"
+    },
+    {
+      "from": "server/src/posts.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/replies.ts",
+      "to": "server/src/lib/errors.ts"
+    },
+    {
+      "from": "server/src/replies.ts",
+      "to": "server/src/lib/supabase.ts"
+    },
+    {
+      "from": "server/src/replies.ts",
+      "to": "server/src/posts.ts"
+    },
+    {
+      "from": "server/src/replies.ts",
+      "to": "server/src/types/index.ts"
+    },
+    {
+      "from": "server/src/test-mode.ts",
+      "to": "server/src/lib/logger.ts"
+    },
+    {
+      "from": "server/src/test-mode.ts",
+      "to": "server/src/lib/supabase.ts"
+    },
+    {
+      "from": "server/src/test-mode.ts",
+      "to": "server/src/platforms/router.ts"
+    },
+    {
+      "from": "server/src/test-mode.ts",
+      "to": "server/src/posts.ts"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/Analysis/Analysis.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/app/AppHeader.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/app/CommandPalette.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/app/EmptyState.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/app/LoadingSkeletons.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/Calendar/Calendar.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/common/PlatformIcon.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/common/Toast.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/CreatePost/CreatePostDialog.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/Export/ExportDialog.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/MediaUpload/MediaUpload.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/Post/EditPostDialog.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/ReuseScheduler/ReuseSchedulerModal.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/Tables/Tables.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/ui/button.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/components/ui/tooltip.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/context/PostContext.tsx"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/hooks/useAppView.ts"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/lib/backend.ts"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/lib/exportPosts.ts"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/lib/threadReplies.ts"
+    },
+    {
+      "from": "web/src/App.tsx",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/components/Analysis/Analysis.tsx",
+      "to": "web/src/components/common/PlatformIcon.tsx"
+    },
+    {
+      "from": "web/src/components/Analysis/Analysis.tsx",
+      "to": "web/src/lib/analysis.ts"
+    },
+    {
+      "from": "web/src/components/Analysis/Analysis.tsx",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/components/BulkImport/BulkImportModal.tsx",
+      "to": "web/src/components/common/PlatformIcon.tsx"
+    },
+    {
+      "from": "web/src/components/BulkImport/BulkImportModal.tsx",
+      "to": "web/src/context/PostContext.tsx"
+    },
+    {
+      "from": "web/src/components/BulkImport/BulkImportModal.tsx",
+      "to": "web/src/lib/bulkJsonWorkflow.ts"
+    },
+    {
+      "from": "web/src/components/BulkImport/BulkImportModal.tsx",
+      "to": "web/src/lib/createPostWorkflow.ts"
+    },
+    {
+      "from": "web/src/components/BulkImport/BulkImportModal.tsx",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/components/Calendar/Calendar.tsx",
+      "to": "web/src/components/common/PlatformIcon.tsx"
+    },
+    {
+      "from": "web/src/components/Calendar/Calendar.tsx",
+      "to": "web/src/lib/backend.ts"
+    },
+    {
+      "from": "web/src/components/Calendar/Calendar.tsx",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/components/common/PlatformIcon.tsx",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostDialog.tsx",
+      "to": "web/src/components/BulkImport/BulkImportModal.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostDialog.tsx",
+      "to": "web/src/components/CreatePost/CreatePostWorkflow.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostDialog.tsx",
+      "to": "web/src/components/CreatePost/StrategyWorkflow.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+      "to": "web/src/components/common/PlatformIcon.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+      "to": "web/src/components/CreatePost/MultipleImagesSource.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+      "to": "web/src/components/CreatePost/ProcessResults.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+      "to": "web/src/components/CreatePost/ReplyTargetPicker.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+      "to": "web/src/components/CreatePost/StepIndicator.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+      "to": "web/src/context/PostContext.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+      "to": "web/src/lib/cloudinary.ts"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+      "to": "web/src/lib/contentTypes.ts"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+      "to": "web/src/lib/createPostWorkflow.ts"
+    },
+    {
+      "from": "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/components/CreatePost/MultipleImagesSource.tsx",
+      "to": "web/src/lib/cloudinary.ts"
+    },
+    {
+      "from": "web/src/components/CreatePost/MultipleImagesSource.tsx",
+      "to": "web/src/lib/createPostWorkflow.ts"
+    },
+    {
+      "from": "web/src/components/CreatePost/StrategyWorkflow.tsx",
+      "to": "web/src/components/common/PlatformIcon.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/StrategyWorkflow.tsx",
+      "to": "web/src/components/CreatePost/ProcessResults.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/StrategyWorkflow.tsx",
+      "to": "web/src/components/CreatePost/StepIndicator.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/StrategyWorkflow.tsx",
+      "to": "web/src/context/PostContext.tsx"
+    },
+    {
+      "from": "web/src/components/CreatePost/StrategyWorkflow.tsx",
+      "to": "web/src/lib/cloudinary.ts"
+    },
+    {
+      "from": "web/src/components/CreatePost/StrategyWorkflow.tsx",
+      "to": "web/src/lib/contentTypes.ts"
+    },
+    {
+      "from": "web/src/components/CreatePost/StrategyWorkflow.tsx",
+      "to": "web/src/lib/createPostWorkflow.ts"
+    },
+    {
+      "from": "web/src/components/CreatePost/StrategyWorkflow.tsx",
+      "to": "web/src/lib/strategyWorkflow.ts"
+    },
+    {
+      "from": "web/src/components/CreatePost/StrategyWorkflow.tsx",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/components/MediaUpload/MediaUpload.tsx",
+      "to": "web/src/components/common/Toast.tsx"
+    },
+    {
+      "from": "web/src/components/MediaUpload/MediaUpload.tsx",
+      "to": "web/src/lib/cloudinary.ts"
+    },
+    {
+      "from": "web/src/components/ReuseScheduler/ReuseSchedulerModal.tsx",
+      "to": "web/src/components/common/PlatformIcon.tsx"
+    },
+    {
+      "from": "web/src/components/ReuseScheduler/ReuseSchedulerModal.tsx",
+      "to": "web/src/components/common/Toast.tsx"
+    },
+    {
+      "from": "web/src/components/ReuseScheduler/ReuseSchedulerModal.tsx",
+      "to": "web/src/context/PostContext.tsx"
+    },
+    {
+      "from": "web/src/components/ReuseScheduler/ReuseSchedulerModal.tsx",
+      "to": "web/src/lib/contentTypes.ts"
+    },
+    {
+      "from": "web/src/components/ReuseScheduler/ReuseSchedulerModal.tsx",
+      "to": "web/src/lib/validation.ts"
+    },
+    {
+      "from": "web/src/components/ReuseScheduler/ReuseSchedulerModal.tsx",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/components/Tables/Tables.tsx",
+      "to": "web/src/components/common/PlatformIcon.tsx"
+    },
+    {
+      "from": "web/src/components/Tables/Tables.tsx",
+      "to": "web/src/lib/contentTypes.ts"
+    },
+    {
+      "from": "web/src/components/Tables/Tables.tsx",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/context/PostContext.tsx",
+      "to": "web/src/components/common/Toast.tsx"
+    },
+    {
+      "from": "web/src/context/PostContext.tsx",
+      "to": "web/src/lib/backend.ts"
+    },
+    {
+      "from": "web/src/context/PostContext.tsx",
+      "to": "web/src/lib/dates.ts"
+    },
+    {
+      "from": "web/src/context/PostContext.tsx",
+      "to": "web/src/lib/postsLoading.ts"
+    },
+    {
+      "from": "web/src/context/PostContext.tsx",
+      "to": "web/src/lib/supabasePosts.ts"
+    },
+    {
+      "from": "web/src/context/PostContext.tsx",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/hooks/usePosts.ts",
+      "to": "web/src/context/PostContext.tsx"
+    },
+    {
+      "from": "web/src/hooks/usePosts.ts",
+      "to": "web/src/lib/metrics.ts"
+    },
+    {
+      "from": "web/src/hooks/usePosts.ts",
+      "to": "web/src/lib/supabasePosts.ts"
+    },
+    {
+      "from": "web/src/hooks/usePosts.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/analysis.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/backend.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/bulkJsonWorkflow.ts",
+      "to": "web/src/lib/contentTypes.ts"
+    },
+    {
+      "from": "web/src/lib/bulkJsonWorkflow.ts",
+      "to": "web/src/lib/createPostWorkflow.ts"
+    },
+    {
+      "from": "web/src/lib/bulkJsonWorkflow.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/contentTypes.ts",
+      "to": "server/src/platform-capabilities.ts"
+    },
+    {
+      "from": "web/src/lib/contentTypes.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/createPostWorkflow.ts",
+      "to": "web/src/lib/contentTypes.ts"
+    },
+    {
+      "from": "web/src/lib/createPostWorkflow.ts",
+      "to": "web/src/lib/validation.ts"
+    },
+    {
+      "from": "web/src/lib/createPostWorkflow.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/data.ts",
+      "to": "web/src/lib/validation.ts"
+    },
+    {
+      "from": "web/src/lib/data.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/exportPosts.ts",
+      "to": "web/src/components/common/PlatformIcon.tsx"
+    },
+    {
+      "from": "web/src/lib/exportPosts.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/index.ts",
+      "to": "web/src/lib/cloudinary.ts"
+    },
+    {
+      "from": "web/src/lib/index.ts",
+      "to": "web/src/lib/contentTypes.ts"
+    },
+    {
+      "from": "web/src/lib/index.ts",
+      "to": "web/src/lib/data.ts"
+    },
+    {
+      "from": "web/src/lib/index.ts",
+      "to": "web/src/lib/metrics.ts"
+    },
+    {
+      "from": "web/src/lib/index.ts",
+      "to": "web/src/lib/validation.ts"
+    },
+    {
+      "from": "web/src/lib/metrics.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/postForm.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/postsCache.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/postsLoading.ts",
+      "to": "web/src/lib/postsCache.ts"
+    },
+    {
+      "from": "web/src/lib/postsLoading.ts",
+      "to": "web/src/lib/supabasePosts.ts"
+    },
+    {
+      "from": "web/src/lib/postsLoading.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/strategyWorkflow.ts",
+      "to": "web/src/lib/contentTypes.ts"
+    },
+    {
+      "from": "web/src/lib/supabasePosts.ts",
+      "to": "web/src/lib/supabase.ts"
+    },
+    {
+      "from": "web/src/lib/supabasePosts.ts",
+      "to": "web/src/lib/validation.ts"
+    },
+    {
+      "from": "web/src/lib/supabasePosts.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/threadReplies.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/lib/validation.ts",
+      "to": "web/src/lib/contentTypes.ts"
+    },
+    {
+      "from": "web/src/lib/validation.ts",
+      "to": "web/src/types/post.ts"
+    },
+    {
+      "from": "web/src/main.tsx",
+      "to": "web/src/App.tsx"
+    }
+  ],
+  "layers": {
+    "Frontend entry and shell": [
+      "web/src/App.tsx",
+      "web/src/main.tsx"
+    ],
+    "Frontend components": [
+      "web/src/components/Analysis/Analysis.tsx",
+      "web/src/components/BulkImport/BulkImportModal.tsx",
+      "web/src/components/Calendar/Calendar.tsx",
+      "web/src/components/CreatePost/CreatePostDialog.tsx",
+      "web/src/components/CreatePost/CreatePostWorkflow.tsx",
+      "web/src/components/CreatePost/MultipleImagesSource.tsx",
+      "web/src/components/CreatePost/ProcessResults.tsx",
+      "web/src/components/CreatePost/ReplyTargetPicker.tsx",
+      "web/src/components/CreatePost/StepIndicator.tsx",
+      "web/src/components/CreatePost/StrategyWorkflow.tsx",
+      "web/src/components/Export/ExportDialog.tsx",
+      "web/src/components/MediaUpload/MediaUpload.tsx",
+      "web/src/components/Post/EditPostDialog.tsx",
+      "web/src/components/ReuseScheduler/ReuseSchedulerModal.tsx",
+      "web/src/components/Tables/Tables.tsx",
+      "web/src/components/app/AppHeader.tsx",
+      "web/src/components/app/CommandPalette.tsx",
+      "web/src/components/app/ConfirmDialog.tsx",
+      "web/src/components/app/DatePicker.tsx",
+      "web/src/components/app/EmptyState.tsx",
+      "web/src/components/app/FormDialog.tsx",
+      "web/src/components/app/FormField.tsx",
+      "web/src/components/app/LoadingSkeletons.tsx",
+      "web/src/components/app/PageHeader.tsx",
+      "web/src/components/app/PlatformLabel.tsx",
+      "web/src/components/app/StatusBadge.tsx",
+      "web/src/components/app/TagInput.tsx",
+      "web/src/components/app/TruncatedText.tsx",
+      "web/src/components/common/PlatformIcon.tsx",
+      "web/src/components/common/Toast.tsx",
+      "web/src/components/ui/alert-dialog.tsx",
+      "web/src/components/ui/badge.tsx",
+      "web/src/components/ui/button.tsx",
+      "web/src/components/ui/calendar.tsx",
+      "web/src/components/ui/card.tsx",
+      "web/src/components/ui/checkbox.tsx",
+      "web/src/components/ui/command.tsx",
+      "web/src/components/ui/dialog.tsx",
+      "web/src/components/ui/dropdown-menu.tsx",
+      "web/src/components/ui/form.tsx",
+      "web/src/components/ui/input.tsx",
+      "web/src/components/ui/label.tsx",
+      "web/src/components/ui/popover.tsx",
+      "web/src/components/ui/progress.tsx",
+      "web/src/components/ui/radio-group.tsx",
+      "web/src/components/ui/select.tsx",
+      "web/src/components/ui/sheet.tsx",
+      "web/src/components/ui/skeleton.tsx",
+      "web/src/components/ui/sonner.tsx",
+      "web/src/components/ui/table.tsx",
+      "web/src/components/ui/tabs.tsx",
+      "web/src/components/ui/textarea.tsx",
+      "web/src/components/ui/toggle-group.tsx",
+      "web/src/components/ui/tooltip.tsx"
+    ],
+    "Frontend state and hooks": [
+      "web/src/context/PostContext.tsx",
+      "web/src/hooks/useAppView.ts",
+      "web/src/hooks/usePosts.ts"
+    ],
+    "Frontend services and domain": [
+      "web/src/lib/analysis.ts",
+      "web/src/lib/backend.ts",
+      "web/src/lib/bulkJsonWorkflow.ts",
+      "web/src/lib/cloudinary.ts",
+      "web/src/lib/contentTypes.ts",
+      "web/src/lib/createPostWorkflow.ts",
+      "web/src/lib/data.ts",
+      "web/src/lib/dates.ts",
+      "web/src/lib/exportPosts.ts",
+      "web/src/lib/index.ts",
+      "web/src/lib/metrics.ts",
+      "web/src/lib/postForm.ts",
+      "web/src/lib/postsCache.ts",
+      "web/src/lib/postsLoading.ts",
+      "web/src/lib/strategyWorkflow.ts",
+      "web/src/lib/supabase.ts",
+      "web/src/lib/supabasePosts.ts",
+      "web/src/lib/threadReplies.ts",
+      "web/src/lib/utils.ts",
+      "web/src/lib/validation.ts",
+      "web/src/types/post.ts"
+    ],
+    "Backend entry and workers": [
+      "server/src/due-post-worker.ts",
+      "server/src/due-reply-worker.ts",
+      "server/src/index.ts",
+      "server/src/platform-capabilities.ts",
+      "server/src/posts.ts",
+      "server/src/replies.ts",
+      "server/src/test-mode.ts"
+    ],
+    "Publishing adapters": [
+      "server/src/platforms/publishers/facebook.ts",
+      "server/src/platforms/publishers/instagram.ts",
+      "server/src/platforms/publishers/interface.ts",
+      "server/src/platforms/publishers/threads.ts",
+      "server/src/platforms/publishers/youtube.ts",
+      "server/src/platforms/router.ts"
+    ],
+    "Metrics pipeline": [
+      "server/src/metrics/current.ts",
+      "server/src/metrics/identity.ts",
+      "server/src/metrics/index.ts",
+      "server/src/metrics/interface.ts",
+      "server/src/metrics/providers/facebook.ts",
+      "server/src/metrics/providers/instagram.ts",
+      "server/src/metrics/providers/shared.ts",
+      "server/src/metrics/providers/threads.ts",
+      "server/src/metrics/providers/youtube.ts",
+      "server/src/metrics/sync.service.ts"
+    ],
+    "Backend infrastructure": [
+      "server/src/lib/errors.ts",
+      "server/src/lib/facebook.ts",
+      "server/src/lib/http-security.ts",
+      "server/src/lib/instagram.ts",
+      "server/src/lib/logger.ts",
+      "server/src/lib/supabase.ts",
+      "server/src/lib/threads.ts",
+      "server/src/lib/youtube.ts",
+      "server/src/types/index.ts"
+    ]
+  }
+}

@@ -5,6 +5,8 @@
   "scripts": {
     "web": "npm --prefix web run dev",
     "web:build": "npm --prefix web run build",
-    "server": "npm --prefix server run dev"
+    "server": "npm --prefix server run dev",
+    "graph:update": "node scripts/generate-codebase-graph.mjs",
+    "graph:check": "node scripts/generate-codebase-graph.mjs --check"
   }
 }

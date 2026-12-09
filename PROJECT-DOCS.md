@@ -7,9 +7,14 @@ A social media publishing/scheduling backend for a "Social Planner" React fronte
 ```
 social-poster/
 ├── db/
+│   ├── posts.sql                    # Posts table, enums, indexes, triggers, RLS
+│   ├── post-replies.sql             # post_replies table; moves scheduled replies out of posts
 │   ├── metrics-snapshots.sql        # Phase 1: post_metric_snapshots table + upsert RPC
-│   ├── posts.sql                    # Posts table placeholder (created manually in Supabase)
-│   └── storage.sql                  # Storage setup placeholder
+│   ├── posts-current-metrics.sql    # Current metric columns for the Content Analysis dashboard
+│   ├── scheduling-integrity.sql     # Scheduling integrity constraints
+│   ├── sync-platform-post-identity.sql  # Platform post identity for discovery sync
+│   ├── facebook-multiple-images.sql # media_urls for Facebook multiple images
+│   └── threads-replies-polls-carousels.sql  # poll_options; reply columns superseded by post-replies.sql
 ├── server/                          # Node.js/TypeScript HTTP backend (port 3001)
 │   ├── .env                         # Local secrets (NOT committed)
 │   ├── .env.example                 # Env var template
@@ -21,6 +26,9 @@ social-poster/
 │   │   ├── index.ts                 # HTTP server + routes
 │   │   ├── posts.ts                 # Post query/update functions (DB layer)
 │   │   ├── due-post-worker.ts       # IG/Threads worker invoked by the authenticated HTTP route
+│   │   ├── due-reply-worker.ts      # Publishes due replies once their parent has a platform post ID
+│   │   ├── replies.ts               # post_replies queries: due, claim, parent lookup, status updates
+│   │   ├── platform-capabilities.ts # Per-platform content types and validation
 │   │   ├── test-mode.ts             # Test mode (dry-run publishing)
 │   │   ├── types/
 │   │   │   └── index.ts             # Shared types: Post, Platform, PostStatus
@@ -50,7 +58,7 @@ social-poster/
 │   │           ├── youtube.ts       # YouTube metrics (Data API v3)
 │   │           └── facebook.ts      # Facebook metrics (Graph API insights)
 │   └── oauth-youtube-helper.mjs     # Helper to obtain YouTube OAuth refresh token
-├── web/                             # React frontend
+├── web/                             # React frontend (abridged; see CODEBASE-GRAPH.md)
 │   ├── src/
 │   │   ├── App.tsx
 │   │   ├── components/
@@ -74,8 +82,15 @@ social-poster/
 │   │   ├── main.tsx
 │   │   └── index.css
 │   └── package.json
-├── package.json                     # Root: monorepo scripts (web + server)
-└── README.md
+├── docs/                            # ui-audit.md + generated codebase-graph.json
+├── scripts/generate-codebase-graph.mjs  # Builds CODEBASE-GRAPH.md (npm run graph:update)
+├── reference/                       # Original single-file planner (visual reference)
+├── package.json                     # Root: monorepo scripts (web + server + graph)
+├── README.md, PROJECT-DOCS.md       # Overview, backend documentation
+├── CODEBASE-GRAPH.md                # Generated architecture map
+├── CONTRIBUTING-UI.md               # UI rules
+├── AGENTS.md, CLAUDE.md             # Coding-agent instructions
+└── skills-lock.json                 # Locked versions of installed agent skills
 ```
 
 ## Architecture
@@ -260,7 +275,3 @@ cd server && npx tsx apply-migration.ts
 - **`/metrics/sync` endpoint:** working — finds published posts, fetches metrics per platform, updates posts + creates snapshots
 - **Known issue fixed:** YouTube provider read env vars at module load time (before dotenv), causing credential detection to fail. Fixed by reading env vars at call time inside `getYouTubeAccessToken()`.
 - **Test data:** A test YouTube post (video ID `WgVsnwWMfTc`) was inserted for sync testing.
-
-## Git Status
-
-Changes not staged — `index.ts`, `youtube.ts` (publisher), `posts.ts` modified; `metrics/`, `metrics-snapshots.sql`, `apply-migration.ts` untracked. **Do NOT commit.**

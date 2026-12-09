@@ -19,3 +19,12 @@ skills-lock.json.lock*
 
 # Graphify generated knowledge graph (rebuild with: graphify update .)
 graphify-out/
+
+# Claude/agent hand-off artifacts and generated post payloads
+Claude outputs/
+*.bundle
+
+# Credentials must never be committed
+.yt-oauth-tokens.json
+*.pem
+*.key
