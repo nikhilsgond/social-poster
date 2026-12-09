@@ -9,6 +9,49 @@ import { buildScheduledAt, normalizePost } from "./validation";
 
 const POST_SELECTION = "*";
 
+// Scheduled replies live in post_replies (db/post-replies.sql). In the UI a
+// reply is still a Post: replyToPostId is the parent planner row (a post or
+// another reply), replyToId a raw platform ID. Ids of rows loaded from
+// post_replies are remembered so updates and deletes hit the right table.
+const REPLY_COLUMNS = [
+  "platform", "content_type", "content", "caption", "media_url", "media_urls", "poll_options",
+  "cloudinary_public_id", "date", "time", "scheduled_at", "status", "platform_post_id", "social_url",
+  "permalink", "error_message", "attempts", "published_at", "updated_at",
+];
+const replyIds = new Set<string>();
+const isReply = (post: Partial<Post>) => Boolean(post.replyToPostId || post.replyToId);
+const tableFor = (id: string) => (replyIds.has(id) ? "post_replies" : "posts");
+
+function pickReplyColumns(row: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(row).filter(([key]) => REPLY_COLUMNS.includes(key)));
+}
+
+// Exactly one target column is set, as the table's check constraint requires.
+function replyTargetColumns(post: Partial<Post>): Record<string, unknown> {
+  const parentId = post.replyToPostId || null;
+  const parentIsReply = parentId ? replyIds.has(parentId) : false;
+  return {
+    reply_to_post_id: parentId && !parentIsReply ? parentId : null,
+    reply_to_reply_id: parentId && parentIsReply ? parentId : null,
+    reply_to_id: parentId ? null : post.replyToId?.trim() || null,
+  };
+}
+
+function replyToDbRow(post: Omit<Post, "id" | "createdAt" | "updatedAt">): Record<string, unknown> {
+  return { ...pickReplyColumns(postToDbRow(post)), ...replyTargetColumns(post) };
+}
+
+function replyRowToPost(row: any): Post {
+  replyIds.add(row.id);
+  return dbRowToPost({ ...row, reply_to_post_id: row.reply_to_post_id ?? row.reply_to_reply_id });
+}
+
+async function fetchReplies(): Promise<Post[]> {
+  const { data, error } = await supabase.from("post_replies").select("*");
+  if (error) throw error;
+  return (data || []).map(replyRowToPost);
+}
+
 // ── Date Range Helpers ──
 export function computeDateRange(type: "7d" | "30d" | "90d" | "custom", startDate?: string, endDate?: string): DateRange {
   const now = new Date();
@@ -137,8 +180,6 @@ function postToDbRow(post: Post | Omit<Post, "id" | "createdAt" | "updatedAt">):
     ...(post.mediaUrls !== undefined ? { media_urls: post.mediaUrls } : {}),
     // Sent only when set, so plain posts still save before the Threads migration.
     ...(post.pollOptions ? { poll_options: post.pollOptions } : {}),
-    ...(post.replyToPostId ? { reply_to_post_id: post.replyToPostId } : {}),
-    ...(post.replyToId ? { reply_to_id: post.replyToId } : {}),
     cloudinary_public_id: post.cloudinaryPublicId ?? null,
     social_url: post.socialUrl ?? null,
     media_cleaned_at: post.mediaCleanedAt ? new Date(post.mediaCleanedAt).toISOString() : null,
@@ -174,7 +215,7 @@ function postChangesToDbRow(changes: Partial<Post>): Record<string, unknown> {
     ["publishedAt", "published_at"], ["views", "views"], ["likes", "likes"],
     ["comments", "comments"], ["shares", "shares"], ["metricsUpdatedAt", "metrics_updated_at"],
     ["sourceId", "source_id"], ["permalink", "permalink"],
-    ["pollOptions", "poll_options"], ["replyToPostId", "reply_to_post_id"], ["replyToId", "reply_to_id"],
+    ["pollOptions", "poll_options"],
   ];
   for (const [key, column] of mappings) {
     if (Object.prototype.hasOwnProperty.call(changes, key)) {
@@ -219,7 +260,8 @@ export async function fetchPosts(options: PostsFetchOptions = {}): Promise<Post[
   // Supabase caps each response; fetch every page before replacing UI state.
   // UUID breaks created_at ties so page boundaries have a stable order.
   const pageSize = 500;
-  const posts: Post[] = [];
+  // Replies are few and carry no metrics, so a full sync loads them all.
+  const posts: Post[] = options.scope ? [] : await fetchReplies();
   for (let offset = 0; ; offset += pageSize) {
     let query = supabase
       .from("posts")
@@ -253,12 +295,17 @@ export async function fetchPosts(options: PostsFetchOptions = {}): Promise<Post[
 }
 
 export async function fetchPost(id: string): Promise<Post | null> {
-  const { data, error } = await supabase.from("posts").select(POST_SELECTION).eq("id", id).single();
+  const { data, error } = await supabase.from(tableFor(id)).select(POST_SELECTION).eq("id", id).single();
   if (error) return null;
-  return dbRowToPost(data);
+  return replyIds.has(id) ? replyRowToPost(data) : dbRowToPost(data);
 }
 
 export async function createPost(post: Omit<Post, "id" | "createdAt" | "updatedAt">): Promise<Post> {
+  if (isReply(post)) {
+    const { data, error } = await supabase.from("post_replies").insert(replyToDbRow(post)).select("*").single();
+    if (error) throw error;
+    return replyRowToPost(data);
+  }
   const row = postToDbRow(post);
   const { data, error } = await supabase.from("posts").insert(row).select(POST_SELECTION).single();
   if (error) throw error;
@@ -266,33 +313,48 @@ export async function createPost(post: Omit<Post, "id" | "createdAt" | "updatedA
 }
 
 export async function createPosts(posts: Omit<Post, "id" | "createdAt" | "updatedAt">[]): Promise<Post[]> {
-  const rows = posts.map(postToDbRow);
-  const { data, error } = await supabase.from("posts").insert(rows).select(POST_SELECTION);
-  if (error) throw error;
-  return (data || []).map(dbRowToPost);
+  const created: Post[] = [];
+  const plain = posts.filter((post) => !isReply(post));
+  const replies = posts.filter(isReply);
+  if (plain.length) {
+    const { data, error } = await supabase.from("posts").insert(plain.map(postToDbRow)).select(POST_SELECTION);
+    if (error) throw error;
+    created.push(...(data || []).map(dbRowToPost));
+  }
+  if (replies.length) {
+    const { data, error } = await supabase.from("post_replies").insert(replies.map(replyToDbRow)).select("*");
+    if (error) throw error;
+    created.push(...(data || []).map(replyRowToPost));
+  }
+  return created;
 }
 
 export async function updatePost(id: string, changes: Partial<Post>): Promise<Post | null> {
+  const reply = replyIds.has(id);
   const row = postChangesToDbRow(changes);
-  const { data, error } = await supabase.from("posts").update(row).eq("id", id).select(POST_SELECTION).single();
+  const target = "replyToPostId" in changes || "replyToId" in changes ? replyTargetColumns(changes) : {};
+  const { data, error } = await supabase.from(tableFor(id))
+    .update(reply ? { ...pickReplyColumns(row), ...target } : row)
+    .eq("id", id).select(POST_SELECTION).single();
   if (error) throw error;
-  return dbRowToPost(data);
+  return reply ? replyRowToPost(data) : dbRowToPost(data);
 }
 
 export async function deletePost(id: string): Promise<void> {
-  const { error } = await supabase.from("posts").delete().eq("id", id);
+  const { error } = await supabase.from(tableFor(id)).delete().eq("id", id);
   if (error) throw error;
+  replyIds.delete(id);
 }
 
 export async function movePost(id: string, newDate: string): Promise<Post | null> {
   const { data: current, error: fetchError } = await supabase
-    .from("posts")
+    .from(tableFor(id))
     .select("time")
     .eq("id", id)
     .single();
   if (fetchError) throw fetchError;
   const { data, error } = await supabase
-    .from("posts")
+    .from(tableFor(id))
     .update({
       date: newDate,
       scheduled_at: buildScheduledAt(newDate, current.time || "") || null,
@@ -302,7 +364,7 @@ export async function movePost(id: string, newDate: string): Promise<Post | null
     .select(POST_SELECTION)
     .single();
   if (error) throw error;
-  return dbRowToPost(data);
+  return replyIds.has(id) ? replyRowToPost(data) : dbRowToPost(data);
 }
 
 // ── Helper ──

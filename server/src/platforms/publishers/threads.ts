@@ -25,20 +25,6 @@ function mapToThreadsMediaType(contentType: string | undefined): ThreadsMediaTyp
 
 const POLL_OPTION_KEYS = ["option_a", "option_b", "option_c", "option_d"] as const;
 
-// A reply targets either a raw Threads media ID or a planner Threads post that
-// must already be published (the due worker publishes earlier posts first).
-async function resolveReplyToId(post: Post): Promise<string | undefined> {
-  if (post.replyToId) return post.replyToId.trim();
-  if (!post.replyToPostId) return undefined;
-  const { getPostById } = await import("../../posts");
-  const parent = await getPostById(post.replyToPostId);
-  if (!parent || parent.platform !== "th") throw new Error("Reply parent Threads post was not found.");
-  if (parent.status !== "published" || !parent.platformPostId) {
-    throw new Error("Reply parent Threads post is not published yet.");
-  }
-  return parent.platformPostId;
-}
-
 export class ThreadsPublisher implements PlatformPublisher {
   private client: ThreadsGraphClient;
 
@@ -69,8 +55,8 @@ export class ThreadsPublisher implements PlatformPublisher {
       const threadsMediaType = mapToThreadsMediaType(post.contentType);
       const caption = post.caption || post.content || "";
       const extraParams: Record<string, string> = {};
-      const replyToId = await resolveReplyToId(post);
-      if (replyToId) extraParams.reply_to_id = replyToId;
+      // Set by the due-reply worker once the parent has a Threads media ID.
+      if (post.replyToId?.trim()) extraParams.reply_to_id = post.replyToId.trim();
       if (validation.canonicalContentType === "Poll") {
         extraParams.poll_attachment = JSON.stringify(Object.fromEntries(
           (post.pollOptions || []).map((option, index) => [POLL_OPTION_KEYS[index], option.trim()]),

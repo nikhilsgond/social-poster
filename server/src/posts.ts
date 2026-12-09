@@ -237,7 +237,7 @@ export async function updateMetrics(
 
 // ── Normalize database row to Post type ──
 
-function normalizeRow(row: any): Post {
+export function normalizeRow(row: any): Post {
   return {
     id: row.id,
     platform: row.platform,
@@ -268,8 +268,6 @@ function normalizeRow(row: any): Post {
     sourceId: row.source_id ?? null,
     permalink: row.permalink ?? null,
     pollOptions: row.poll_options ?? null,
-    replyToPostId: row.reply_to_post_id ?? null,
-    replyToId: row.reply_to_id ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

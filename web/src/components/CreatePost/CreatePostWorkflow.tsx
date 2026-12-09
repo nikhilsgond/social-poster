@@ -435,7 +435,7 @@ export const CreatePostWorkflow: React.FC<CreatePostWorkflowProps> = ({
                         {(replies.length > 0 || destination.replyToPostId || destination.replyToId) && <span className="ml-auto text-xs text-foreground">{replies.length ? `${replies.length} ${replies.length === 1 ? "reply" : "replies"}` : "Reply"}</span>}
                       </summary>
                       <div className="mt-3 grid gap-4">
-                        <FormField label="Post this as a reply to" hint={destination.replyToPostId || destination.replyToId ? "The parent must be published first." : "Optional."}>
+                        <FormField label="Post this as a reply to" hint={destination.replyToPostId || destination.replyToId ? "Posts once the parent is live; waits if the parent is late." : "Optional."}>
                           {(control) => <ReplyTargetPicker {...control} posts={threadsParents} label={parentLabel} value={destination.replyToPostId || ""} externalId={destination.replyToId || ""}
                             onChange={(replyToPostId, replyToId) => updateDestination(destination.key, { replyToPostId, replyToId })} />}
                         </FormField>

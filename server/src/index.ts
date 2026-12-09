@@ -15,6 +15,7 @@ import { routePublisher } from "./platforms/router";
 import { SyncMetricsService, InstagramMetricsProvider, ThreadsMetricsProvider, YouTubeMetricsProvider, FacebookMetricsProvider } from "./metrics";
 import { applyCors, hasValidOwnerToken, rejectUnauthorized } from "./lib/http-security";
 import { runDuePostWorker } from "./due-post-worker";
+import { runDueReplyWorker } from "./due-reply-worker";
 
 // Load environment variables from .env file
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -95,17 +96,19 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Publish due Instagram/Threads posts. Intended for an authenticated
-  // external scheduler such as cron-job.org.
+  // Publish due Instagram/Threads posts, then due replies (post_replies).
+  // Intended for an authenticated external scheduler such as cron-job.org.
   if (url.pathname === "/posts/due" && req.method === "POST") {
     try {
       const result = await runDuePostWorker();
+      const replies = await runDueReplyWorker();
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({
         ok: result.ok,
         due: result.due,
         published: result.published,
         failed: result.failed,
+        replies,
       }));
     } catch (err: any) {
       logError("Due-post worker failed", { error: err.message });

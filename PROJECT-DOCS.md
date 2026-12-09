@@ -102,7 +102,7 @@ A React + TypeScript + Vite + Tailwind app. Connects to the same Supabase instan
 |--------|------|-------------|
 | GET | `/health` | Health check — returns `{ status: "ok" }` |
 | POST | `/test` | Test mode — runs publishers without modifying status |
-| POST | `/posts/due` | Authenticated worker that claims and publishes due IG/Threads posts |
+| POST | `/posts/due` | Authenticated worker that claims and publishes due IG/Threads posts, then due replies |
 | GET | `/posts/:id` | Returns a single post by UUID |
 | POST | `/publish/:id` | Immediate publish (only if scheduled_at is past) |
 | POST | `/schedule/:id` | Native future scheduling (YouTube/Facebook) |
@@ -131,6 +131,10 @@ Each publisher implements the `PlatformPublisher` interface (`publish(post)` →
 ### Due-post worker (`server/src/due-post-worker.ts`)
 
 Invoked through authenticated `POST /posts/due` by an external scheduler. It queries only due Threads (`th`) and Instagram (`ig`) rows, atomically claims each row, and uses the existing publishers.
+
+### Due-reply worker (`server/src/due-reply-worker.ts`)
+
+Runs right after the due-post worker in the same `POST /posts/due` call. Scheduled replies live in `public.post_replies` (`db/post-replies.sql`), not in `posts`. Each reply targets exactly one of: a planner post (`reply_to_post_id`), another planner reply (`reply_to_reply_id`) or a raw platform ID (`reply_to_id`). A due reply stays `scheduled` until its parent has a platform post ID, then it is claimed and published as a real reply (Threads `reply_to_id`). If the parent failed or was removed, the reply is marked `failed`. Only Threads replies are published so far; other platforms fail with a clear message.
 
 ## Phase 1: Metrics Synchronization
 

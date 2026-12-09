@@ -1,3 +1,5 @@
+-- Superseded for replies: db/post-replies.sql moves replies to public.post_replies
+-- and drops posts.reply_to_post_id / posts.reply_to_id.
 -- Run once in the Supabase SQL Editor before using Threads Poll or scheduled
 -- Threads replies. Carousels reuse media_urls (db/facebook-multiple-images.sql).
 -- Existing rows are unchanged.

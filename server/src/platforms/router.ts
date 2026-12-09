@@ -62,6 +62,15 @@ export async function routePublisher(post: Post): Promise<PublishResult> {
   }
 }
 
+// Replies are published by the due-reply worker with the parent's platform ID.
+// Only Threads supports scheduled replies so far.
+export async function routeReply(reply: Post, parentPlatformId: string): Promise<PublishResult> {
+  if (reply.platform !== "th") {
+    return { success: false, error: `Scheduled replies are not supported on ${reply.platform} yet.` };
+  }
+  return routePublisher({ ...reply, replyToId: parentPlatformId });
+}
+
 function selectPublisher(platform: string): PlatformPublisher | null {
   switch (platform) {
     case "fb":
