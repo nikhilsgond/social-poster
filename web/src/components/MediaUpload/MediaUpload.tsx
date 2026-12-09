@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/app/PageHeader";
 import { TruncatedText } from "@/components/app/TruncatedText";
 import { cn } from "@/lib/utils";
 
-const MAX_MEDIA = 50;
+const MAX_MEDIA = 100;
 const CONCURRENCY = 4;
 type Status = "Ready" | "Uploading" | "Uploaded" | "Failed";
 interface MediaResult {
